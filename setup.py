@@ -49,7 +49,7 @@ setup(
         "dev": [
             "pytest==9.2.0",
             "black==26.10.1",
-            "pylint==4.1.1",
+            "pylint==4.1.4",
             "flake8==7.5.0",
             "mypy==2.4.1",
             "types-requests==2.33.0.20261030",

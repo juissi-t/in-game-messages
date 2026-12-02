@@ -47,7 +47,7 @@ setup(
     ],
     extras_require={
         "dev": [
-            "pytest==9.1.1",
+            "pytest==9.2.0",
             "black==26.10.1",
             "pylint==4.1.1",
             "flake8==7.5.0",

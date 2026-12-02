@@ -38,7 +38,7 @@ setup(
     install_requires=[
         "audioop-lts; python_version>='3.13'",
         "py-cord==2.8.1",
-        "typer==0.26.8",
+        "typer==0.29.3",
         "setuptools==84.2.1",
         "requests==2.34.2",
         "slack-sdk==3.48.0",

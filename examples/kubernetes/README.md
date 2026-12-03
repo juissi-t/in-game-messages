@@ -17,13 +17,13 @@ To try it without waiting for the schedule, start a job manually and follow its 
 % kubectl logs --follow job/manual-run
 ```
 
-The job fails if the messages can't be fetched or sent (in versions after 1.0.0), so you can use your usual monitoring for failed jobs.
+The job fails if the messages can't be fetched or sent, so you can use your usual monitoring for failed jobs.
 
 ## Sent messages
 
 Sent messages are stored in a mailbox file in the persistent volume. All messages are sent again if you delete the volume. The first run sends all earlier messages of the game.
 
-To send only new messages from now on, run the tool once with the `--mark-as-sent` option before the first scheduled run (in versions after 1.0.0). Set `suspend: true` in `cronjob.yaml` before deploying, and then:
+To send only new messages from now on, run the tool once with the `--mark-as-sent` option before the first scheduled run. Set `suspend: true` in `cronjob.yaml` before deploying, and then:
 
 ```console
 % kubectl create job mark-as-sent --from=cronjob/in-game-messages --dry-run=client -o json \

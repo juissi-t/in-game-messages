@@ -6,9 +6,12 @@ import pytest
 from slack_sdk.errors import SlackApiError
 from slack_sdk.web.client import WebClient
 
-from in_game_messages.messaging import Messaging
-from in_game_messages.planets_api import PlanetsApi
 from in_game_messages.slack_messaging import SlackMessaging
+
+
+@pytest.fixture
+def sender(full_message):
+    return full_message.sender
 
 
 def test_send_slack_message(monkeypatch, sender, sleepless):
@@ -48,11 +51,7 @@ def test_send_slack_message_error(monkeypatch, sender, sleepless):
     assert "Test exception" in str(excinfo.value)
 
 
-def test_send_new_messages_to_slack(
-    monkeypatch, tmp_path, planets_api, all_messages, sleepless
-):
-    planets_api.documents["account/ingameactivity"] = all_messages
-
+def test_send_new_messages_to_slack(monkeypatch, tmp_path, messages, sleepless):
     def mock_get_permalink(*args, **kwargs):
         return {"permalink": "https://2"}
 
@@ -63,8 +62,6 @@ def test_send_new_messages_to_slack(
     monkeypatch.setattr(WebClient, "chat_postMessage", mock_post_message)
 
     mbox_path = tmp_path / "mbox"
-    messaging = Messaging(PlanetsApi("abcd"))
-    messages = messaging.get_messages_from_game("374955", "1")
     slack_messaging = SlackMessaging("abcd", "#channel")
     slack_messaging.send_new_messages_to_slack(messages, "374955", mbox_path)
     # We don't have a good way to see the messages were posted successfully other
@@ -73,12 +70,8 @@ def test_send_new_messages_to_slack(
     assert mailbox_mbox.__len__() == 3
 
 
-def test_construct_slack_message(message_no_replies):
-    recipients = {
-        "coen1970 (The Colonies)": '"coen1970 (The Colonies)" <coen1970@374955.planets.nu>',
-    }
-    message_no_replies["recipients"] = recipients
-    message = SlackMessaging.construct_slack_message(message_no_replies)
+def test_construct_slack_message(full_message):
+    message = SlackMessaging.construct_slack_message(full_message)
     assert isinstance(message, str)
     assert message.startswith(
         "*Turn 21*\n*To:* coen1970 (The Colonies)\n*Date*: 2020-07-06T04:17:23\n\nHi Coen,"
@@ -86,7 +79,7 @@ def test_construct_slack_message(message_no_replies):
 
 
 def test_special_characters_are_escaped(full_message):
-    full_message["message"] = "<!channel> a<br/>b & c &lt; d"
+    full_message.text = "<!channel> a\nb & c &lt; d"
     message = SlackMessaging.construct_slack_message(full_message)
     assert message.endswith("&lt;!channel&gt; a\nb &amp; c &lt; d")
 

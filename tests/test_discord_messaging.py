@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from typing import Any
 
 import discord
@@ -7,8 +8,6 @@ from discord.http import HTTPClient
 
 from in_game_messages.discord_messaging import DiscordMessaging
 from in_game_messages.mbox import Mbox
-from in_game_messages.messaging import Messaging
-from in_game_messages.planets_api import PlanetsApi
 
 CHANNEL_ID = 10
 GUILD_ID = 20
@@ -127,12 +126,6 @@ def fake_discord(monkeypatch, sleepless):
 
 
 @pytest.fixture
-def messages(planets_api, all_messages):
-    planets_api.documents["account/ingameactivity"] = all_messages
-    return Messaging(PlanetsApi("abcd")).get_messages_from_game("374955", "1")
-
-
-@pytest.fixture
 def send(tmp_path):
     def send(messages, user_ids=None):
         discord_messaging = DiscordMessaging("token", CHANNEL_ID, user_ids)
@@ -163,14 +156,8 @@ def test_messages_are_sent_once(fake_discord, messages, send):
 
 def test_new_reply_to_existing_thread(fake_discord, messages, send):
     send(messages)
-    reply = messages[0]["replies"][0]
-    messages[0]["replies"].append(
-        {
-            **reply,
-            "msgid": "<new>",
-            "message": "New",
-            "dateadded": "2021-01-01T00:00:00",
-        }
+    messages[0].replies.append(
+        replace(messages[0].replies[0], msgid="<new>", text="New")
     )
     send(messages)
     assert fake_discord.texts(100) == ["One down, two to go :)", "New"]
@@ -178,13 +165,13 @@ def test_new_reply_to_existing_thread(fake_discord, messages, send):
 
 
 def test_reply_to_message_deleted_from_discord(fake_discord, messages, send):
-    replies, messages[0]["replies"] = messages[0]["replies"], []
+    replies, messages[0].replies = messages[0].replies, []
     send(messages)
     fake_discord.sent[CHANNEL_ID].clear()
-    messages[0]["replies"] = replies
+    messages[0].replies = replies
     ids = send(messages)
     assert fake_discord.threads == {}
-    assert replies[0]["msgid"] not in ids
+    assert replies[0].msgid not in ids
 
 
 def test_reply_to_message_without_discord_id(fake_discord, messages, send, tmp_path):
@@ -196,8 +183,8 @@ def test_reply_to_message_without_discord_id(fake_discord, messages, send, tmp_p
 
 
 def test_spam_is_not_sent(fake_discord, messages, send):
-    messages[0]["replies"] = []
-    messages[0]["message"] = "foo joined the game in slot 1"
+    messages[0].replies = []
+    messages[0].text = "foo joined the game in slot 1"
     assert len(send(messages)) == 1
 
 
@@ -220,7 +207,7 @@ def test_construct_discord_message(full_message):
     assert document["description"].startswith("Hi Coen,\n\nEarly message")
     assert document["author"] == {
         "name": "tom n (The Lizards)",
-        "icon_url": "https://2",
+        "icon_url": "https://mobile.planets.nu/img/races/race-2.jpg",
     }
     assert document["fields"][0]["value"] == "coen1970 (The Colonies)"
     # Times are in UTC regardless of the local time zone
@@ -228,14 +215,7 @@ def test_construct_discord_message(full_message):
 
 
 def test_long_message_is_split(full_message):
-    full_message["message"] = "a" * 4096 + "b" * 10
+    full_message.text = "a" * 4096 + "b" * 10
     first, second = DiscordMessaging.construct_discord_messages(full_message)
     assert first.description == "a" * 4096
     assert second.description == "b" * 10
-
-
-@pytest.mark.parametrize(("race", "icon"), [(None, "https://3"), ("", "https://3")])
-def test_player_icon(full_message, race, icon):
-    full_message["sender"]["icons"].update(race=race, player="https://3")
-    (embed,) = DiscordMessaging.construct_discord_messages(full_message)
-    assert embed.to_dict()["author"]["icon_url"] == icon

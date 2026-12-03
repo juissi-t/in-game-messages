@@ -12,6 +12,7 @@ from slack_sdk.errors import SlackApiError
 from in_game_messages.discord_messaging import DiscordMessaging
 from in_game_messages.exporting import Exporting
 from in_game_messages.messaging import Messaging
+from in_game_messages.models import Message
 from in_game_messages.planets_api import PlanetsApi, PlanetsError
 from in_game_messages.slack_messaging import SlackMessaging
 
@@ -238,7 +239,7 @@ def _fail(message: str) -> NoReturn:
     raise typer.Exit(code=1)
 
 
-def _fetch(api: PlanetsApi, game_id: str, race_id: str | None) -> list:
+def _fetch(api: PlanetsApi, game_id: str, race_id: str | None) -> list[Message]:
     """Return messages of a single race, or of all races if it isn't given."""
     logger.info("Fetching messages for game %s.", game_id)
     messaging = Messaging(api)
@@ -252,7 +253,7 @@ def _fetch(api: PlanetsApi, game_id: str, race_id: str | None) -> list:
     return messages
 
 
-def _get_messages(api: PlanetsApi, game_id: str, race_id: str | None) -> list:
+def _get_messages(api: PlanetsApi, game_id: str, race_id: str | None) -> list[Message]:
     """Return messages from a game, or exit if they can't be fetched."""
     try:
         return _fetch(api, game_id, race_id)
@@ -260,7 +261,7 @@ def _get_messages(api: PlanetsApi, game_id: str, race_id: str | None) -> list:
         _fail(f"Could not get messages from game {game_id}: {err}")
 
 
-def _save_mbox(messages: list, game_id: str, outfile: Path) -> None:
+def _save_mbox(messages: list[Message], game_id: str, outfile: Path) -> None:
     """Save messages to a mailbox file."""
     if messages:
         logger.info("Saving messages from game %s to %s.", game_id, outfile)

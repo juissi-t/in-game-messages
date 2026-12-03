@@ -6,6 +6,8 @@ import time
 import pytest
 import requests
 
+from in_game_messages.messaging import parse_message
+
 
 class FakePlanetsApi:
     """Respond to planets.nu API calls with predefined documents."""
@@ -142,26 +144,11 @@ def all_messages(message_with_reply, message_no_replies):
 
 
 @pytest.fixture
-def sender():
-    return {
-        "name": "tom n (The Lizards)",
-        "icons": {
-            "league": "https://1",
-            "player": None,
-            "race": "https://2",
-        },
-        "email": '"tom n (The Lizards)" <tomn@374955.planets.nu>',
-    }
+def full_message(message_no_replies):
+    return parse_message(message_no_replies)
 
 
 @pytest.fixture
-def full_message(message_no_replies, sender):
-    message_no_replies["sender"] = sender
-    message_no_replies["recipients"] = {
-        "coen1970 (The Colonies)": '"coen1970 (The Colonies)" <coen1970@374955.planets.nu>'
-    }
-    message_no_replies["msgid"] = "<4847926.0@374955.planets.nu>"
-    message_no_replies["threadindex"] = "test"
-    message_no_replies["threadtopic"] = "test"
-    message_no_replies["replies"] = []
-    return message_no_replies
+def messages(all_messages):
+    """Return a message with a reply, and a message without replies."""
+    return [parse_message(document) for document in reversed(all_messages["activity"])]

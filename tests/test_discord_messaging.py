@@ -173,12 +173,18 @@ def test_reply_to_message_deleted_from_discord(fake_discord, messages, send):
     assert replies[0].msgid not in ids
 
 
-def test_reply_to_message_without_discord_id(fake_discord, messages, send, tmp_path):
-    # The mailbox might have been created by exporting messages
-    Mbox(tmp_path / "mbox").save_email_message(messages[0])
-    send(messages)
-    assert len(fake_discord.sent[CHANNEL_ID]) == 1
+def test_replies_to_message_marked_as_sent(fake_discord, messages, send, tmp_path):
+    message = messages[0]
+    Outbox([message], tmp_path / "mbox").mark_sent(message)
+    send([message])
+    # There's no message to reply to, so the first reply is sent to the channel
+    assert fake_discord.texts(CHANNEL_ID) == ["One down, two to go :)"]
     assert fake_discord.threads == {}
+
+    message.replies.append(replace(message.replies[0], msgid="<new>", text="New"))
+    send([message])
+    assert fake_discord.threads == {100: "Turn 4 - Leshy Sector"}
+    assert fake_discord.texts(100) == ["New"]
 
 
 def test_unknown_channel_fails(fake_discord, messages, tmp_path):

@@ -22,7 +22,7 @@ class UnsentMessage:
     message: Message
     parent: Message | None = None
     parent_id: str | None = None
-    """ID of the parent in the messaging service, if known."""
+    """ID of the message to reply to in the messaging service, if known."""
 
 
 class Outbox:
@@ -55,14 +55,30 @@ class Outbox:
                         "Reply %s (parent %s) already sent.", reply.msgid, message.msgid
                     )
                 else:
-                    parent_id = self.sent_ids.get(message.msgid) or None
-                    yield UnsentMessage(reply, message, parent_id)
+                    yield UnsentMessage(reply, message, self._thread_id(message))
 
-    def mark_sent(self, message: Message, service_id: str) -> None:
-        """Store a message to the mailbox, so that it won't be sent again."""
+    def _thread_id(self, message: Message) -> str | None:
+        """Return the ID of the message which starts a thread in the service.
+
+        Messages which have been marked as sent without sending them don't have an ID.
+        In that case the first reply which has been sent starts the thread.
+        """
+        for candidate in (message, *message.replies):
+            if service_id := self.sent_ids.get(candidate.msgid):
+                return service_id
+        return None
+
+    def mark_sent(self, message: Message, service_id: str | None = None) -> None:
+        """Store a message to the mailbox, so that it won't be sent again.
+
+        The ID is empty if the message was not really sent to the messaging service.
+        """
         self.mbox.save_email_message(message, service_id)
         self.sent_ids[message.msgid] = service_id
-        logger.info("Message %s sent successfully.", message.msgid)
+        if service_id:
+            logger.info("Message %s sent successfully.", message.msgid)
+        else:
+            logger.info("Message %s marked as sent.", message.msgid)
 
     @staticmethod
     def _is_spam(message: Message) -> bool:

@@ -1,9 +1,12 @@
 """Cli interface for sending in-game messages to Slack."""
 
 import logging
+import shutil
+import textwrap
 from dataclasses import dataclass
 from pathlib import Path
-from typing import NoReturn
+from tempfile import TemporaryDirectory
+from typing import Annotated, NoReturn
 
 import typer
 from discord import DiscordException
@@ -24,6 +27,19 @@ app.add_typer(export_app, name="export")
 app.add_typer(send_app, name="send")
 
 logger = logging.getLogger(__name__)
+
+
+DryRun = Annotated[
+    bool,
+    typer.Option("--dry-run", help="Show which messages would be sent."),
+]
+MarkAsSent = Annotated[
+    bool,
+    typer.Option(
+        "--mark-as-sent",
+        help="Don't send the current messages now or later, only new ones after them.",
+    ),
+]
 
 
 @dataclass
@@ -65,9 +81,12 @@ def slack(
     ctx: typer.Context,
     slack_bot_token: str = typer.Option(..., envvar="SLACK_BOT_TOKEN"),
     slack_channel_id: str = typer.Option(..., envvar="SLACK_CHANNEL_ID"),
+    dry_run: DryRun = False,
+    mark_as_sent: MarkAsSent = False,
 ):
     """Send planets.nu in-game messages to Slack."""
-    _send(ctx.obj, SlackMessaging(slack_bot_token, slack_channel_id))
+    service = SlackMessaging(slack_bot_token, slack_channel_id)
+    _send(ctx.obj, service, dry_run=dry_run, mark_as_sent=mark_as_sent)
 
 
 @send_app.command()
@@ -80,12 +99,12 @@ def discord(
         envvar="DISCORD_USER_IDS",
         help="List of Discord user IDs which will be added to threads",
     ),
+    dry_run: DryRun = False,
+    mark_as_sent: MarkAsSent = False,
 ):
     """Send planets.nu in-game messages to Discord."""
-    _send(
-        ctx.obj,
-        DiscordMessaging(discord_bot_token, discord_channel_id, discord_user_ids),
-    )
+    service = DiscordMessaging(discord_bot_token, discord_channel_id, discord_user_ids)
+    _send(ctx.obj, service, dry_run=dry_run, mark_as_sent=mark_as_sent)
 
 
 @export_app.command()
@@ -156,7 +175,7 @@ def mbox(
 @app.callback()
 @export_app.callback(help="Export in-game messages to various formats.")
 @send_app.callback(help="Send in-game messages to instant messaging systems.")
-def main(  # noqa: PLR0913, PLR0917 - CLI options
+def main(
     ctx: typer.Context,
     planets_api_key: str | None = typer.Option(
         default=None,
@@ -240,19 +259,51 @@ def _get_messages(api: PlanetsApi, game_id: str, race_id: str | None) -> list[Me
         _fail(f"Could not get messages from game {game_id}: {err}")
 
 
-def _send(settings: Settings, service: MessagingService) -> None:
+def _send(
+    settings: Settings, service: MessagingService, *, dry_run: bool, mark_as_sent: bool
+) -> None:
     """Send new messages to a messaging service."""
+    if dry_run and mark_as_sent:
+        _fail("Use only one of --dry-run and --mark-as-sent.")
     game_id = settings.game_id()
     messages = _get_messages(settings.api(), game_id, settings.race_id())
     if not messages:
         return
+    mbox_path = Path(f"messages-{game_id}.mbox")
+    if dry_run:
+        _show_unsent(messages, mbox_path)
+        return
+    outbox = Outbox(messages, mbox_path)
+    if mark_as_sent:
+        for unsent in outbox.unsent():
+            outbox.mark_sent(unsent.message)
+        return
     logger.info("Sending messages from game %s to %s.", game_id, service.name)
-    outbox = Outbox(messages, Path(f"messages-{game_id}.mbox"))
     try:
         service.send(outbox)
     except (DiscordException, SlackApiError) as err:
         _fail(f"Sending messages to {service.name} failed: {err}")
     logger.info("Messages sent.")
+
+
+def _show_unsent(messages: list[Message], mbox_path: Path) -> None:
+    """Log messages which would be sent."""
+    count = 0
+    with TemporaryDirectory() as directory:
+        # Use a copy, as opening a mailbox creates it if it doesn't exist
+        mbox_copy = Path(directory) / "mbox"
+        if mbox_path.exists():
+            shutil.copyfile(mbox_path, mbox_copy)
+        for unsent in Outbox(messages, mbox_copy).unsent():
+            count += 1
+            logger.info(
+                "Would send %s %s from %s: %s",
+                "reply" if unsent.parent else "message",
+                unsent.message.msgid,
+                unsent.message.sender.name,
+                textwrap.shorten(unsent.message.text, 60, placeholder="..."),
+            )
+    logger.info("Would send %d messages.", count)
 
 
 def _save_mbox(messages: list[Message], game_id: str, outfile: Path) -> None:

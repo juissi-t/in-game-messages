@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from in_game_messages.outbox import Outbox, UnsentMessage
@@ -42,3 +44,20 @@ def test_spam_is_not_sent(messages, mbox_path, text):
     assert len(list(Outbox([message], mbox_path).unsent())) == 2
     message.replies = []
     assert list(Outbox([message], mbox_path).unsent()) == []
+
+
+def test_thread_of_message_marked_as_sent(messages, mbox_path):
+    message = messages[0]
+    first = message.replies[0]
+    second = replace(first, msgid="<second>")
+    message.replies.append(second)
+    outbox = Outbox([message], mbox_path)
+    outbox.mark_sent(message)
+    unsent = outbox.unsent()
+    assert next(unsent) == UnsentMessage(first, message, None)
+    outbox.mark_sent(first, "id-1")
+    # The first reply starts a thread, also when continuing later
+    assert next(unsent) == UnsentMessage(second, message, "id-1")
+    assert list(Outbox([message], mbox_path).unsent()) == [
+        UnsentMessage(second, message, "id-1")
+    ]

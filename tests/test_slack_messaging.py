@@ -2,7 +2,6 @@ import mailbox
 import time
 
 import pytest
-import requests
 from slack_sdk.errors import SlackApiError
 from slack_sdk.web.client import WebClient
 
@@ -55,14 +54,10 @@ def test_send_slack_message_error(monkeypatch, sender, sleepless):
     assert "Test exception" in str(excinfo.value)
 
 
-def test_send_new_messages_to_slack(monkeypatch, tmp_path, all_messages, sleepless):
-    class MockResponseMessages:
-        @staticmethod
-        def json():
-            return all_messages
-
-    def mock_post(*args, **kwargs):
-        return MockResponseMessages()
+def test_send_new_messages_to_slack(
+    monkeypatch, tmp_path, planets_api, all_messages, sleepless
+):
+    planets_api.documents["account/ingameactivity"] = all_messages
 
     def mock_get_permalink(*args, **kwargs):
         return {"permalink": "https://2"}
@@ -70,7 +65,6 @@ def test_send_new_messages_to_slack(monkeypatch, tmp_path, all_messages, sleeple
     def mock_post_message(*args, **kwargs):
         return {"ts": "2"}
 
-    monkeypatch.setattr(requests, "post", mock_post)
     monkeypatch.setattr(WebClient, "chat_getPermalink", mock_get_permalink)
     monkeypatch.setattr(WebClient, "chat_postMessage", mock_post_message)
 

@@ -1,6 +1,38 @@
+import copy
 import json
 
 import pytest
+import requests
+
+
+class FakePlanetsApi:
+    """Respond to planets.nu API calls with predefined documents."""
+
+    def __init__(self):
+        self.calls = []
+        # API path without a query string -> document, or function returning it
+        self.documents = {}
+
+    def post(self, url, data=None, timeout=None):
+        path = url.removeprefix("https://api.planets.nu/").split("?")[0]
+        self.calls.append((path, data))
+        document = self.documents[path]
+        if callable(document):
+            document = document(data)
+        response = requests.Response()
+        response.status_code = 200
+        response._content = json.dumps(copy.deepcopy(document)).encode()
+        return response
+
+    def called(self, path):
+        return [data for called_path, data in self.calls if called_path == path]
+
+
+@pytest.fixture
+def planets_api(monkeypatch):
+    api = FakePlanetsApi()
+    monkeypatch.setattr(requests, "post", api.post)
+    return api
 
 
 @pytest.fixture
@@ -96,11 +128,6 @@ def message_no_replies():
 @pytest.fixture
 def all_messages(message_with_reply, message_no_replies):
     return {"activity": [message_no_replies, message_with_reply]}
-
-
-@pytest.fixture
-def no_messages():
-    return {}
 
 
 @pytest.fixture

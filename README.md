@@ -31,13 +31,15 @@ Running the tool always requires either your Planets Nu username and password, o
 % export PLANETS_PASSWORD="<your password>"
 ```
 
-Alternatively, you can set the credentials as first options for the tool:
+Alternatively, you can set the credentials as options, either before or after the `send` or `export` command. Options override environment variables:
 
 ```console
 % in-game-messages --planets-api-key="xxxxxxxx-yyyy-zzzz-aaaa-bbbbbbbbbbbb" <COMMAND>
 # OR
 % in-game-messages --planets-username="<your username>" --planets-password="<your password>" <COMMAND>
 ```
+
+The tool exits with a non-zero status if something fails, for example if it can't log in or fetch messages. Not having any messages is not a failure.
 
 ### Sending messages to Slack
 
@@ -78,11 +80,11 @@ Messages sent to Slack are stored in a mailbox file in the directory where the c
 | `--planets-username` | `PLANETS_USERNAME` | Your Planets.Nu username. Password also required. |
 | `--planets-password` | `PLANETS_PASSWORD` | Your Planets.Nu password. Username also required. |
 | `--planets-game-id` | `PLANETS_GAME_ID` | Game ID for the game you want to fetch messages from. |
-| `--planets-race-id` | `PLANETS_RACE_ID` | Race ID in the game to fet messages for. |
+| `--planets-race-id` | `PLANETS_RACE_ID` | Race ID in the game to fetch messages for. |
 
 ### Sending messages to Discord
 
-To send messages to a Slack channel, you need to specify the game ID, race ID, Slack channel ID (channel name might work too, but is not guaranteed) and give a Slack bot token. Using environment variables:
+To send messages to a Discord channel, you need to specify the game ID, race ID and Discord channel ID, and give a Discord bot token. Using environment variables:
 
 ```console
 % export PLANETS_API_KEY="<your API key>"
@@ -113,7 +115,7 @@ Messages sent to Discord are stored in a mailbox file in the directory where the
 | `--planets-username` | `PLANETS_USERNAME` | Your Planets.Nu username. Password also required. |
 | `--planets-password` | `PLANETS_PASSWORD` | Your Planets.Nu password. Username also required. |
 | `--planets-game-id` | `PLANETS_GAME_ID` | Game ID for the game you want to fetch messages from. |
-| `--planets-race-id` | `PLANETS_RACE_ID` | Race ID in the game to fet messages for. |
+| `--planets-race-id` | `PLANETS_RACE_ID` | Race ID in the game to fetch messages for. |
 
 ### Exporting messages to files
 
@@ -147,11 +149,11 @@ To use command line options, please see the Slack example above.
 | `--planets-username` | `PLANETS_USERNAME` | Your Planets.Nu username. Password also required. |
 | `--planets-password` | `PLANETS_PASSWORD` | Your Planets.Nu password. Username also required. |
 | `--planets-game-id` | `PLANETS_GAME_ID` | Game ID for the game you want to fetch messages from. |
-| `--planets-race-id` | `PLANETS_RACE_ID` | Race ID in the game to fet messages for. If undefined, fetch messages for all players in the game (works only for finished games). |
+| `--planets-race-id` | `PLANETS_RACE_ID` | Race ID in the game to fetch messages for. If undefined, fetch messages for all players in the game (works only for finished games). |
 
 ### Exporting messages for all running games to mailboxes
 
-You can also fetch messages for all your running games. This might be useful in case you want to read the messages in your local e-mail client. As an argument to the command you need to supply a directory to hold the mailbox files. The directory must exist before running the command.
+You can also fetch messages for all your running games. This might be useful in case you want to read the messages in your local e-mail client. As an argument to the command you need to supply a directory to hold the mailbox files. The directory must exist before running the command. Game and race IDs are not needed.
 
 ```console
 % export PLANETS_API_KEY="<your API key>"

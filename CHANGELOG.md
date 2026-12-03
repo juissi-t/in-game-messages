@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.0](https://github.com/juissi-t/in-game-messages/compare/v1.0.1...v1.1.0) (2026-12-03)
+
+
+### Features
+
+* add options to preview messages and to skip old ones ([#530](https://github.com/juissi-t/in-game-messages/issues/530)) ([7543a4d](https://github.com/juissi-t/in-game-messages/commit/7543a4d76715ffe07190ca9d8736eddb3a6e250e))
+* send messages from all running games ([#531](https://github.com/juissi-t/in-game-messages/issues/531)) ([30a2ed3](https://github.com/juissi-t/in-game-messages/commit/30a2ed3a8b8085f298ce1fb3d70dd5b306521c52))
+* send messages to Discord using a webhook ([#532](https://github.com/juissi-t/in-game-messages/issues/532)) ([34cca24](https://github.com/juissi-t/in-game-messages/commit/34cca2458cc7c31ec66541e7d4b607fa7cc4d0b2))
+
 ## [1.0.1](https://github.com/juissi-t/in-game-messages/compare/v1.0.0...v1.0.1) (2026-12-03)
 
 

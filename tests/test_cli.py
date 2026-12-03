@@ -191,6 +191,30 @@ def test_sending_error_fails(
     assert run(KEY, GAME, RACE, "send", *command).exit_code == 1
 
 
+@pytest.mark.parametrize("command", [SLACK, DISCORD])
+def test_dry_run(planets_api, all_messages, caplog, tmp_path, command):
+    caplog.set_level(logging.INFO)
+    planets_api.documents["account/ingameactivity"] = all_messages
+    assert run(KEY, GAME, RACE, "send", *command, "--dry-run").exit_code == 0
+    assert "Would send reply <4800693.4800541@374955.planets.nu>" in caplog.text
+    assert "Would send 3 messages." in caplog.text
+    assert list(tmp_path.iterdir()) == []
+
+
+@pytest.mark.parametrize("command", [SLACK, DISCORD])
+def test_mark_as_sent(planets_api, all_messages, caplog, command):
+    caplog.set_level(logging.INFO)
+    planets_api.documents["account/ingameactivity"] = all_messages
+    assert run(KEY, GAME, RACE, "send", *command, "--mark-as-sent").exit_code == 0
+    assert run(KEY, GAME, RACE, "send", *command, "--dry-run").exit_code == 0
+    assert "Would send 0 messages." in caplog.text
+
+
+def test_dry_run_and_mark_as_sent_fails(planets_api):
+    result = run(KEY, GAME, RACE, "send", *SLACK, "--dry-run", "--mark-as-sent")
+    assert result.exit_code == 1
+
+
 def test_export_csv(planets_api, all_messages, tmp_path):
     planets_api.documents["account/ingameactivity"] = all_messages
     assert run(KEY, GAME, RACE, "export", "csv", "out.csv").exit_code == 0

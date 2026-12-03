@@ -85,6 +85,10 @@ select = [
 convention = "pep257"
 
 [tool.ruff.lint.per-file-ignores]
+"in_game_messages/cli.py" = [
+    "PLR0913", # Commands have an argument for each option
+    "PLR0917",
+]
 "tests/**" = [
     "D",       # Test names are descriptive enough
     "E501",    # Message fixtures contain long lines

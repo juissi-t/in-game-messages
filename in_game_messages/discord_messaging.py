@@ -50,15 +50,10 @@ class DiscordMessaging:
                 )
 
             for unsent in outbox.unsent():
-                if not unsent.parent:
+                if not unsent.parent or not unsent.parent_id:
+                    # Also replies whose parent was marked as sent without sending it
                     discord_id = await self._send(channel, unsent.message)
                     outbox.mark_sent(unsent.message, str(discord_id))
-                elif not unsent.parent_id:
-                    self.logger.error(
-                        "Discord ID of message %s not known, not sending reply %s",
-                        unsent.parent.msgid,
-                        unsent.message.msgid,
-                    )
                 elif await self._send_reply(
                     client, channel, unsent.message, unsent.parent, unsent.parent_id
                 ):

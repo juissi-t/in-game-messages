@@ -117,6 +117,17 @@ Messages sent to Discord are stored in a mailbox file in the directory where the
 | `--planets-game-id` | `PLANETS_GAME_ID` | Game ID for the game you want to fetch messages from. |
 | `--planets-race-id` | `PLANETS_RACE_ID` | Your player number in the game. This is the same as the race ID in games where each race has only one player. |
 
+### Choosing what to send
+
+By default, all earlier messages of the game are sent when you run the tool for the first time. To start from the current situation, run the command once with the `--mark-as-sent` option. After that, only newer messages are sent. If someone replies to a message marked as sent, the first reply is sent to the channel and later ones to its thread.
+
+To see which messages would be sent without sending them, use the `--dry-run` option.
+
+```console
+% in-game-messages send slack --mark-as-sent
+% in-game-messages send slack --dry-run
+```
+
 ### Sending messages regularly
 
 To send new messages regularly, run the tool for example with cron. There's also an [example for running the tool in Kubernetes](examples/kubernetes/README.md).

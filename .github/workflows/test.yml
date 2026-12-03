@@ -39,3 +39,22 @@ jobs:
         uses: jdx/mise-action@v5.5.0
       - name: Lint, check formatting and check types
         run: mise run lint
+
+  docker-build:
+    name: docker-build (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # The platforms published by the release workflow
+        include:
+          - platform: amd64
+            runner: ubuntu-24.04
+          - platform: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build image
+        run: docker build -t in-game-messages:ci .
+      - name: Check that the tool starts
+        run: docker run --rm in-game-messages:ci in-game-messages --help

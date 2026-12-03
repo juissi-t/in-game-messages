@@ -2,105 +2,66 @@
 
 import base64
 import hashlib
-import logging
 import re
 import struct
 from datetime import UTC, datetime, timedelta
 
-import requests
-
-
-class PlanetsError(Exception):
-    """Raised when a planets.nu API call fails."""
-
-
-def planets_post(path: str, payload: dict) -> dict:
-    """Call the planets.nu API and return the response document."""
-    try:
-        resp = requests.post(f"https://api.planets.nu/{path}", data=payload, timeout=30)
-        resp.raise_for_status()
-        document = resp.json()
-    except requests.RequestException as err:
-        raise PlanetsError(f"Calling planets.nu failed: {err}") from err
-    # Errors are returned with the HTTP status 200
-    if document.get("success") is False:
-        # Server errors contain a stack trace after the first line
-        error = str(document.get("error", "unknown error")).split("\n")[0].strip()
-        raise PlanetsError(f"planets.nu returned an error: {error}")
-    return document
+from .planets_api import PlanetsApi
 
 
 class Messaging:
     """A class to fetch messages for a game from planets.nu."""
 
-    def __init__(self, planets_api_key: str) -> None:
+    def __init__(self, api: PlanetsApi) -> None:
         """Class constructor."""
-        super().__init__()
-        self.planets_api_key = planets_api_key
-        self.logger = logging.getLogger(__name__)
+        self.api = api
 
     def get_messages_from_game(
-        self, planets_game_id: str, planets_race_id: str
+        self, planets_game_id: str, planets_player_id: str
     ) -> list:
-        """Get messages for a single race from a game."""
-        payload = {
-            "apikey": self.planets_api_key,
-            "gameid": planets_game_id,
-            "playerid": planets_race_id,
-        }
-
-        document = planets_post("account/ingameactivity", payload)
-
-        if "activity" in document:
-            messages = []
-            activity = document["activity"]
-            for message in sorted(activity, key=lambda x: x["dateadded"]):
-                message["msgid"] = self.construct_msg_id(message)
-                message["threadindex"] = self.construct_outlook_thread_index(message)
-                message["threadtopic"] = f"Turn {message['turn']}"
-                participants = self.get_message_participants(message)
-                # Remove sender from the recipients list. Don't care if something fails.
-                recipients = participants.copy()
-                if len(recipients) > 1:
-                    recipients.pop(message["sourcename"], None)
-                message["recipients"] = recipients
-                message["sender"] = {
-                    "name": message["sourcename"],
-                    "email": self.email_from_name(
-                        message["sourcename"], message["gameid"]
-                    ),
-                    "icons": self.icon_from_message(message),
+        """Get messages for a single player from a game."""
+        messages = []
+        activity = self.api.get_activity(planets_game_id, planets_player_id)
+        for message in sorted(activity, key=lambda x: x["dateadded"]):
+            message["msgid"] = self.construct_msg_id(message)
+            message["threadindex"] = self.construct_outlook_thread_index(message)
+            message["threadtopic"] = f"Turn {message['turn']}"
+            participants = self.get_message_participants(message)
+            # Remove sender from the recipients list. Don't care if something fails.
+            recipients = participants.copy()
+            if len(recipients) > 1:
+                recipients.pop(message["sourcename"], None)
+            message["recipients"] = recipients
+            message["sender"] = {
+                "name": message["sourcename"],
+                "email": self.email_from_name(message["sourcename"], message["gameid"]),
+                "icons": self.icon_from_message(message),
+            }
+            message["replies"] = []
+            for reply in message["_replies"] or []:
+                reply["parentmsgid"] = message["msgid"]
+                reply["threadindex"] = self.construct_outlook_thread_index(
+                    reply, message["threadindex"]
+                )
+                reply["threadtopic"] = message["threadtopic"]
+                reply["msgid"] = self.construct_msg_id(reply)
+                reply_recipients = participants.copy()
+                if len(reply_recipients) > 1:
+                    reply_recipients.pop(reply["sourcename"], None)
+                reply["recipients"] = reply_recipients
+                reply["sender"] = {
+                    "name": reply["sourcename"],
+                    "email": self.email_from_name(reply["sourcename"], reply["gameid"]),
+                    "icons": self.icon_from_message(reply),
                 }
-                message["replies"] = []
-                for reply in message["_replies"] or []:
-                    reply["parentmsgid"] = message["msgid"]
-                    reply["threadindex"] = self.construct_outlook_thread_index(
-                        reply, message["threadindex"]
-                    )
-                    reply["threadtopic"] = message["threadtopic"]
-                    reply["msgid"] = self.construct_msg_id(reply)
-                    reply_recipients = participants.copy()
-                    if len(reply_recipients) > 1:
-                        reply_recipients.pop(reply["sourcename"], None)
-                    reply["recipients"] = reply_recipients
-                    reply["sender"] = {
-                        "name": reply["sourcename"],
-                        "email": self.email_from_name(
-                            reply["sourcename"], reply["gameid"]
-                        ),
-                        "icons": self.icon_from_message(reply),
-                    }
-                    message["replies"].append(reply)
-                messages.append(message)
-            return messages
-
-        self.logger.info("No messages found. Response: %s", document)
-        return []
+                message["replies"].append(reply)
+            messages.append(message)
+        return messages
 
     def get_all_messages_from_game(self, planets_game_id: str) -> list:
         """Get messages for all players from a game."""
         messages = []
-        for player_id in self.get_player_ids_for_game(planets_game_id):
+        for player_id in self.api.get_player_ids(planets_game_id):
             messages.extend(self.get_messages_from_game(planets_game_id, player_id))
         # Deduplicate the list
         dedup_messages = []
@@ -108,21 +69,6 @@ class Messaging:
             if message not in dedup_messages:
                 dedup_messages.append(message)
         return sorted(dedup_messages, key=lambda x: x["dateadded"])
-
-    def get_player_ids_for_game(self, planets_game_id: str) -> list[str]:
-        """Get player IDs from a game.
-
-        These are the same as race IDs only in games with one player for each race.
-        """
-        player_ids = []
-        payload = {"apikey": self.planets_api_key, "gameid": planets_game_id}
-        document = planets_post("game/loadinfo?version=1", payload)
-        if "players" in document:
-            for player in document["players"]:
-                player_ids.append(str(player["id"]))
-        else:
-            self.logger.info("No players found for game %s.", planets_game_id)
-        return player_ids
 
     def get_message_participants(self, message: dict) -> dict:
         """Get a dict of message participants and their faux emails."""

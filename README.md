@@ -226,7 +226,6 @@ Here's an unordered list of future improvements to the project:
 
 - Package the project as a Python package and publish in GitHub.
 - Create a utility class for sending in-game messages.
-- Move Planets.Nu API calls to their own class.
 - More command-line commands for different purposes, e.g. sending messages to other messaging systems than Slack.
 - Running the tool continuously for multiple games, sending messages to game-specific channels.
 

@@ -8,6 +8,7 @@ from discord.http import HTTPClient
 from in_game_messages.discord_messaging import DiscordMessaging
 from in_game_messages.mbox import Mbox
 from in_game_messages.messaging import Messaging
+from in_game_messages.planets_api import PlanetsApi
 
 CHANNEL_ID = 10
 GUILD_ID = 20
@@ -128,7 +129,7 @@ def fake_discord(monkeypatch, sleepless):
 @pytest.fixture
 def messages(planets_api, all_messages):
     planets_api.documents["account/ingameactivity"] = all_messages
-    return Messaging("abcd").get_messages_from_game("374955", "1")
+    return Messaging(PlanetsApi("abcd")).get_messages_from_game("374955", "1")
 
 
 @pytest.fixture

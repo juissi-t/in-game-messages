@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Mailbox module for storing in-game messages."""
 
 import datetime
@@ -6,7 +5,6 @@ import email
 import logging
 import mailbox
 from pathlib import Path
-from typing import Dict, Optional
 
 
 class Mbox:
@@ -21,7 +19,7 @@ class Mbox:
         self.mailbox = mailbox.mbox(mbox_path, create=True)
         self.logger = logging.getLogger(__name__)
 
-    def get_message_ids(self) -> Dict:
+    def get_message_ids(self) -> dict:
         """Return message IDs from a mailbox."""
         message_ids = {}
         for message in self.mailbox.itervalues():
@@ -30,8 +28,8 @@ class Mbox:
 
     def save_email_message(
         self,
-        message: Dict,
-        thread_id: Optional[str] = None,
+        message: dict,
+        thread_id: str | None = None,
     ) -> bool:
         """Construct an e-mail from an in-game message and save it to a mailbox."""
         try:

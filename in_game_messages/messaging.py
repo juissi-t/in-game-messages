@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Messaging module and helper utilities for fetching in-game messages."""
 
 import base64
@@ -6,8 +5,7 @@ import hashlib
 import logging
 import re
 import struct
-from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Optional
+from datetime import UTC, datetime, timedelta
 
 import requests
 
@@ -23,7 +21,7 @@ class Messaging:
 
     def get_messages_from_game(
         self, planets_game_id: str, planets_race_id: str
-    ) -> List:
+    ) -> list:
         """Get messages for a single race from a game."""
         payload = {
             "apikey": self.planets_api_key,
@@ -48,10 +46,7 @@ class Messaging:
                 # Remove sender from the recipients list. Don't care if something fails.
                 recipients = participants.copy()
                 if len(recipients) > 1:
-                    try:
-                        del recipients[message["sourcename"]]
-                    except KeyError:
-                        pass
+                    recipients.pop(message["sourcename"], None)
                 message["recipients"] = recipients
                 message["sender"] = {
                     "name": message["sourcename"],
@@ -70,10 +65,7 @@ class Messaging:
                     reply["msgid"] = self.construct_msg_id(reply)
                     reply_recipients = participants.copy()
                     if len(reply_recipients) > 1:
-                        try:
-                            del reply_recipients[reply["sourcename"]]
-                        except KeyError:
-                            pass
+                        reply_recipients.pop(reply["sourcename"], None)
                     reply["recipients"] = reply_recipients
                     reply["sender"] = {
                         "name": reply["sourcename"],
@@ -89,7 +81,7 @@ class Messaging:
         self.logger.info("No messages found. Response: %s", resp.json())
         return []
 
-    def get_all_messages_from_game(self, planets_game_id: str) -> List:
+    def get_all_messages_from_game(self, planets_game_id: str) -> list:
         """Get messages for all races from a game."""
         messages = []
         for race_id in self.get_race_ids_for_game(planets_game_id):
@@ -101,7 +93,7 @@ class Messaging:
                 dedup_messages.append(message)
         return sorted(dedup_messages, key=lambda x: x["dateadded"])
 
-    def get_race_ids_for_game(self, planets_game_id: str) -> List:
+    def get_race_ids_for_game(self, planets_game_id: str) -> list:
         """Get race IDs from a game."""
         race_ids = []
         payload = {"apikey": self.planets_api_key, "gameid": planets_game_id}
@@ -117,7 +109,7 @@ class Messaging:
             self.logger.info("No races found for game %s.", planets_game_id)
         return race_ids
 
-    def get_message_participants(self, message: Dict) -> Dict:
+    def get_message_participants(self, message: dict) -> dict:
         """Get a dict of message participants and their faux emails."""
         # Create a participants list with both sender and recipients
         participants = {}
@@ -132,7 +124,7 @@ class Messaging:
 
     @staticmethod
     def construct_outlook_thread_index(
-        message: Dict, parent_thread_index: Optional[str] = None
+        message: dict, parent_thread_index: str | None = None
     ) -> str:
         """Construct a thread index to allow threading in Outlook."""
         thread_index = ""
@@ -145,7 +137,7 @@ class Messaging:
 
             # Calculate the first 6 bytes to get parent thread filetime
             filetime = struct.unpack(">Q", parent_bytes[0:6] + b"\0\0")[0]
-            parent_ts = datetime(1601, 1, 1, tzinfo=timezone.utc) + timedelta(
+            parent_ts = datetime(1601, 1, 1, tzinfo=UTC) + timedelta(
                 microseconds=filetime // 10
             )
 
@@ -153,7 +145,7 @@ class Messaging:
             message_td = (
                 datetime.strptime(
                     f"{message['dateadded']}UTC", "%Y-%m-%dT%H:%M:%S%Z"
-                ).replace(tzinfo=timezone.utc)
+                ).replace(tzinfo=UTC)
                 - parent_ts
             )
             message_td_bin = f"{int(message_td.total_seconds() * 10000000):064b}"
@@ -171,11 +163,9 @@ class Messaging:
             # Construct a new thread index based on the message timestamp
             dateadded = datetime.strptime(
                 f"{message['dateadded']}UTC", "%Y-%m-%dT%H:%M:%S%Z"
-            ).replace(tzinfo=timezone.utc)
+            ).replace(tzinfo=UTC)
             # Convert to FILETIME epoch (microseconds since 1601) and get first 6 bytes
-            delta = datetime(1970, 1, 1, tzinfo=timezone.utc) - datetime(
-                1601, 1, 1, tzinfo=timezone.utc
-            )
+            delta = datetime(1970, 1, 1, tzinfo=UTC) - datetime(1601, 1, 1, tzinfo=UTC)
             filetime = int(dateadded.timestamp() + delta.total_seconds()) * 10000000
             filetime_bytes = struct.pack(">Q", filetime)[:6]
 
@@ -189,7 +179,7 @@ class Messaging:
         return thread_index
 
     @staticmethod
-    def construct_msg_id(message: Dict) -> str:
+    def construct_msg_id(message: dict) -> str:
         """Construct a unique message ID for an in-game message."""
         msg_id = str(message["id"])
         parent_id = str(message["parentid"])
@@ -202,7 +192,7 @@ class Messaging:
         return f'"{name}" <{address.replace(" ", "")}@{game_id}.planets.nu>'
 
     @staticmethod
-    def icon_from_message(message: Dict) -> Dict:
+    def icon_from_message(message: dict) -> dict:
         """Return an icon URL from in-game name."""
         base_url = "https://mobile.planets.nu/img/"
         races = {

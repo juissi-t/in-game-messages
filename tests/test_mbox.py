@@ -1,8 +1,5 @@
 import mailbox
 
-import pytest
-from tests.conftest import message_no_replies
-
 from in_game_messages.mbox import Mbox
 
 

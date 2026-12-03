@@ -3,7 +3,6 @@
 import csv
 import logging
 from pathlib import Path
-from typing import List
 
 from .mbox import Mbox
 
@@ -16,7 +15,7 @@ class Exporting:
         super().__init__()
         self.logger = logging.getLogger(__name__)
 
-    def to_csv(self, messages: List, csv_path: Path) -> None:
+    def to_csv(self, messages: list, csv_path: Path) -> None:
         """Export messages to a CSV file."""
         fieldnames = [
             "game_id",
@@ -63,7 +62,7 @@ class Exporting:
                         }
                     )
 
-    def to_mbox(self, messages: List, mbox_path: Path) -> None:
+    def to_mbox(self, messages: list, mbox_path: Path) -> None:
         """Export messages to a mbox file."""
         mbox = Mbox(mbox_path)
         message_ids = mbox.get_message_ids()

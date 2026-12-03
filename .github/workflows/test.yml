@@ -5,42 +5,37 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.13", "3.12", "3.11"]
+        python-version: ["3.15", "3.14", "3.13"]
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
     steps:
-      - uses: actions/checkout@v3
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v4
-        with:
-          python-version: ${{ matrix.python-version }}
+      - uses: actions/checkout@v7
+      - name: Install tools with mise
+        uses: jdx/mise-action@v5.5.0
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -U .\[dev]
+        run: mise run install-dev
       - name: Test with pytest
-        run: |
-          pytest
+        run: mise run test
+      - name: Build packages
+        run: mise run build
 
   lint:
     runs-on: ubuntu-latest
+    env:
+      RUFF_OUTPUT_FORMAT: github
+      TY_OUTPUT_FORMAT: github
     steps:
-      - uses: actions/checkout@v3
-      - name: Set up Python environment
-        uses: actions/setup-python@v4
-        with:
-          python-version: "3.13"
-      - name: Generate requirements.txt file
-        run: |
-          pip install -U .
-          pip freeze > requirements.txt
-      - uses: juissi-t/python-lint-annotate@41614210dccd31e91b3f68db338b10569001af94
-        with:
-          python-version: "3.13"
-          python-root-list: "./in_game_messages"
-          extra-pycodestyle-options: "--max-line-length=88"
-          extra-flake8-options: "--max-line-length=88"
-          extra-vulture-options: "vulture_whitelist.py"
+      - uses: actions/checkout@v7
+      - name: Install tools with mise
+        uses: jdx/mise-action@v5.5.0
+      - name: Lint, check formatting and check types
+        run: mise run lint

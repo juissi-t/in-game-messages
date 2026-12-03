@@ -4,11 +4,19 @@ This project aims to provide some utilities to make it easier to consume [Planet
 
 ## Installation
 
-[Python](https://www.python.org/) version 3.11 or above is required.
+Python 3.13 or above is required. The project uses [mise](https://mise.jdx.dev/) to install [uv](https://docs.astral.sh/uv/), which takes care of Python and the dependencies.
 
-To install the `in-game-messages` command line tool, clone this repository first. Then, if you have `make` installed, run `make install` in the repository directory. Else, run `pip install -U .`.
+To install the `in-game-messages` command line tool, clone this repository and run the following in the repository directory:
 
-You may want to consider using a [virtualenv](https://virtualenv.pypa.io/en/latest/) for the tool instead of installing it globally.
+```console
+% mise trust
+% mise install
+% mise run install
+```
+
+The tool is installed to its own isolated environment. If you already have uv, you can run `uv tool install .` instead.
+
+On Python 3.15, install with uv instead of pip: [Pycord](https://pycord.dev/) 2.8 does not declare support for 3.15 yet, so pip refuses to install it.
 
 ## Usage
 
@@ -167,46 +175,20 @@ To use command line options, please see the Slack example above.
 
 ## Development
 
-To install the required development tools ([Black](https://github.com/psf/black) for code formatting, [pytest](https://docs.pytest.org/en/stable/) for running tests, [pylint](https://www.pylint.org/), [flake8](https://flake8.pycqa.org/en/latest/) and [mypy](http://mypy-lang.org/) for static analysis), run `make install-dev`.
+Run `mise install` to install uv, and `mise run install-dev` to install the project and the development tools to `.venv`: [Ruff](https://docs.astral.sh/ruff/) for linting and code formatting, [ty](https://docs.astral.sh/ty/) for static type checking and [pytest](https://docs.pytest.org/en/stable/) for running tests.
 
-Run tests with `make test`. Make sure they all pass and you don't introduce any bugs in some parts of the codebase. Tests are in the `tests` subdirectory - please add more tests when you add some features.
+| Command | Explanation |
+| ------- | ----------- |
+| `mise run test` | Run tests. |
+| `mise run test-all` | Run tests on all supported Python versions. |
+| `mise run lint` | Lint, check formatting and check types. |
+| `mise run format` | Format code and apply automatic lint fixes. |
+| `mise run build` | Build the source distribution and wheel. |
+| `mise run docker-build` | Build the container image. |
 
-```console
-% make test
-pytest
-================================= test session starts ==================================
-platform linux -- Python 3.8.6, pytest-6.2.0, py-1.10.0, pluggy-0.13.1
-rootdir: /home/juissi/planets/in-game-messages
-collected 14 items
+Make sure the tests and lint checks pass before opening a pull request. Tests are in the `tests` subdirectory - please add more tests when you add some features.
 
-tests/test_messaging.py ........                                                 [ 57%]
-tests/test_slack_messaging.py ......                                             [100%]
-
-================================== 14 passed in 0.10s ==================================
-```
-
-Code formatting is done by running `make black`. It will change the files to match the default Black formatting.
-
-```console
-% make black
-black in_game_messages tests
-All done! ✨ 🍰 ✨
-8 files left unchanged.
-```
-
-Run static analysis tools with `make lint`. Ensure there are no errors and the code is rated 10.00, so that you don't accidentally introduce any complexities.
-
-``` console
-% make lint
-flake8 in_game_messages --exit-zero --max-line-length=88
-pylint in_game_messages --exit-zero
-
---------------------------------------------------------------------
-Your code has been rated at 10.00/10 (previous run: 10.00/10, +0.00)
-
-mypy in_game_messages
-Success: no issues found in 4 source files
-```
+Dependencies are declared in `pyproject.toml` and locked in `uv.lock`. Use `uv add` and `uv lock --upgrade` to change them, and commit both files. If mise is not activated in your shell, prefix uv commands with `mise exec --`.
 
 ### Debugging
 

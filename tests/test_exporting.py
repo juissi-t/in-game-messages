@@ -1,14 +1,13 @@
-from in_game_messages.exporting import Exporting
-
-import pytest
 import mailbox
+
+from in_game_messages.exporting import Exporting
 
 
 def test_to_csv(tmp_path, full_message):
     exp = Exporting()
     exp.to_csv([full_message], tmp_path / "csv")
     count = 0
-    with open(tmp_path / "csv", "r") as f:
+    with open(tmp_path / "csv") as f:
         for _ in f:
             count += 1
     # We should have 6 lines because the message contains newlines

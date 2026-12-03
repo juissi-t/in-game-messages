@@ -1,4 +1,6 @@
 import mailbox
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from threading import Thread
 
 import pytest
 from slack_sdk.errors import SlackApiError
@@ -80,3 +82,35 @@ def test_construct_slack_message(message_no_replies):
     assert message.startswith(
         "*Turn 21*\n*To:* coen1970 (The Colonies)\n*Date*: 2020-07-06T04:17:23\n\nHi Coen,"
     )
+
+
+def test_special_characters_are_escaped(full_message):
+    full_message["message"] = "<!channel> a<br/>b & c &lt; d"
+    message = SlackMessaging.construct_slack_message(full_message)
+    assert message.endswith("&lt;!channel&gt; a\nb &amp; c &lt; d")
+
+
+def test_rate_limited_message_is_retried(monkeypatch, sender, sleepless):
+    statuses = [429, 200]
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(statuses.pop(0))
+            self.send_header("Retry-After", "0")
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(b'{"ok": true, "ts": "1"}')
+
+        def log_message(self, format, *args):
+            pass
+
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        Thread(target=server.serve_forever, daemon=True).start()
+        slack_messaging = SlackMessaging("abcd", "#channel")
+        slack_messaging.slack_client.base_url = (
+            f"http://127.0.0.1:{server.server_port}/"
+        )
+        assert slack_messaging.send_slack_message("Test", sender)["ts"] == "1"
+        server.shutdown()
+    assert statuses == []

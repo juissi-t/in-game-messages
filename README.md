@@ -80,7 +80,7 @@ Messages sent to Slack are stored in a mailbox file in the directory where the c
 | `--planets-username` | `PLANETS_USERNAME` | Your Planets.Nu username. Password also required. |
 | `--planets-password` | `PLANETS_PASSWORD` | Your Planets.Nu password. Username also required. |
 | `--planets-game-id` | `PLANETS_GAME_ID` | Game ID for the game you want to fetch messages from. |
-| `--planets-race-id` | `PLANETS_RACE_ID` | Race ID in the game to fetch messages for. |
+| `--planets-race-id` | `PLANETS_RACE_ID` | Your player number in the game. This is the same as the race ID in games where each race has only one player. |
 
 ### Sending messages to Discord
 
@@ -115,7 +115,7 @@ Messages sent to Discord are stored in a mailbox file in the directory where the
 | `--planets-username` | `PLANETS_USERNAME` | Your Planets.Nu username. Password also required. |
 | `--planets-password` | `PLANETS_PASSWORD` | Your Planets.Nu password. Username also required. |
 | `--planets-game-id` | `PLANETS_GAME_ID` | Game ID for the game you want to fetch messages from. |
-| `--planets-race-id` | `PLANETS_RACE_ID` | Race ID in the game to fetch messages for. |
+| `--planets-race-id` | `PLANETS_RACE_ID` | Your player number in the game. This is the same as the race ID in games where each race has only one player. |
 
 ### Sending messages regularly
 
@@ -153,7 +153,7 @@ To use command line options, please see the Slack example above.
 | `--planets-username` | `PLANETS_USERNAME` | Your Planets.Nu username. Password also required. |
 | `--planets-password` | `PLANETS_PASSWORD` | Your Planets.Nu password. Username also required. |
 | `--planets-game-id` | `PLANETS_GAME_ID` | Game ID for the game you want to fetch messages from. |
-| `--planets-race-id` | `PLANETS_RACE_ID` | Race ID in the game to fetch messages for. If undefined, fetch messages for all players in the game (works only for finished games). |
+| `--planets-race-id` | `PLANETS_RACE_ID` | Your player number in the game. This is the same as the race ID in games where each race has only one player. If undefined, fetch messages for all players in the game (works only for finished games). |
 
 ### Exporting messages for all running games to mailboxes
 

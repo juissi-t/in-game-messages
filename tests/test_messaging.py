@@ -1,3 +1,5 @@
+from email.utils import getaddresses
+
 import pytest
 import requests
 
@@ -22,21 +24,30 @@ def test_get_messages_from_game_no_messages(planets_api):
 
 
 def test_get_all_messages_from_game(monkeypatch, planets_api, all_messages):
-    def mock_race_ids(self, planets_game_id):
+    def mock_player_ids(self, planets_game_id):
         return ["2", "11"]
 
-    monkeypatch.setattr(Messaging, "get_race_ids_for_game", mock_race_ids)
+    monkeypatch.setattr(Messaging, "get_player_ids_for_game", mock_player_ids)
     planets_api.documents["account/ingameactivity"] = all_messages
     messages = Messaging("abcd").get_all_messages_from_game("1234")
     # After deduping the list, we should have just two messages left
     assert len(messages) == 2
 
 
-def test_get_race_ids_for_game(planets_api):
+def test_get_player_ids_for_game(planets_api):
+    # Several players might have the same race
     planets_api.documents["game/loadinfo"] = {
-        "players": [{"raceid": "2"}, {"raceid": "11"}]
+        "players": [{"id": 1, "raceid": 12}, {"id": 2, "raceid": 12}]
     }
-    assert Messaging("abcd").get_race_ids_for_game("1234") == ["2", "11"]
+    assert Messaging("abcd").get_player_ids_for_game("1234") == ["1", "2"]
+
+
+def test_message_with_null_values(planets_api, message_no_replies):
+    message_no_replies.update(targetname=None, _replies=None)
+    planets_api.documents["account/ingameactivity"] = {"activity": [message_no_replies]}
+    (message,) = Messaging("abcd").get_messages_from_game("1234", "2")
+    assert message["replies"] == []
+    assert list(message["recipients"]) == ["tom n (The Lizards)"]
 
 
 def test_planets_post_error_document(planets_api):
@@ -96,11 +107,19 @@ def test_get_system_message_participants(message_with_reply):
     )
 
 
-def test_email_from_name():
-    name = "foo (The Feds)"
-    gameid = "1234"
-    email = Messaging.email_from_name(name, gameid)
-    assert email == '"foo (The Feds)" <foo@1234.planets.nu>'
+@pytest.mark.parametrize(
+    ("name", "email"),
+    [
+        ("foo (The Feds)", '"foo (The Feds)" <foo@1234.planets.nu>'),
+        ("a, b (The Feds)", '"a, b (The Feds)" <ab@1234.planets.nu>'),
+        ('a"b', '"a\\"b" <ab@1234.planets.nu>'),
+    ],
+)
+def test_email_from_name(name, email):
+    assert Messaging.email_from_name(name, "1234") == email
+    # Mail clients must find the same name and only one address
+    assert len(getaddresses([email])) == 1
+    assert getaddresses([email])[0][0] == name
 
 
 def test_construct_msg_id(message_no_replies):

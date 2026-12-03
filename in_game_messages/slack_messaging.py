@@ -1,11 +1,9 @@
-# -*- coding: utf-8 -*-
 """Slack Messaging module and for sending in-game messages to Slack."""
 
 import logging
 import re
 import time
 from pathlib import Path
-from typing import Dict, List, Optional
 
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
@@ -29,7 +27,7 @@ class SlackMessaging:
         self.logger = logging.getLogger(__name__)
 
     def send_slack_message(
-        self, text: str, sender: Dict, parent: Optional[str] = None
+        self, text: str, sender: dict, parent: str | None = None
     ) -> SlackResponse:
         """Send Slack message to the configured channel."""
         try:
@@ -70,7 +68,7 @@ class SlackMessaging:
             raise
 
     def send_new_messages_to_slack(
-        self, messages: List, planets_game_id: str, mbox_path: Optional[Path] = None
+        self, messages: list, planets_game_id: str, mbox_path: Path | None = None
     ) -> None:
         """Fetch messages from a game and send new ones to Slack."""
         if not mbox_path:
@@ -138,10 +136,10 @@ class SlackMessaging:
                     )
 
     @staticmethod
-    def construct_slack_message(message: Dict) -> str:
+    def construct_slack_message(message: dict) -> str:
         """Construct a Slack message from an in-game message."""
-        turn_str = f'*Turn {message["turn"]}*'
-        to_str = f'*To:* {", ".join(message["recipients"].keys())}'
-        date_str = f'*Date*: {message["dateadded"]}'
+        turn_str = f"*Turn {message['turn']}*"
+        to_str = f"*To:* {', '.join(message['recipients'].keys())}"
+        date_str = f"*Date*: {message['dateadded']}"
         body_str = message["message"].replace("<br/>", "\n")
         return f"{turn_str}\n{to_str}\n{date_str}\n\n{body_str}"

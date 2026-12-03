@@ -1,0 +1,47 @@
+# Development tools and tasks, see https://mise.jdx.dev/
+# uv installs the Python version set in .python-version when needed.
+[tools]
+uv = "0.13"
+
+[tasks.install]
+description = "Install the in-game-messages command line tool"
+run = "uv tool install --reinstall ."
+
+[tasks.install-dev]
+description = "Install the project and development dependencies to .venv"
+run = "uv sync --locked"
+
+[tasks.lint]
+description = "Lint, check formatting and check types"
+run = [
+    "uv run --locked ruff check",
+    "uv run --locked ruff format --check",
+    "uv run --locked ty check",
+]
+
+[tasks.format]
+description = "Format code and apply automatic lint fixes"
+run = [
+    "uv run --locked ruff check --fix",
+    "uv run --locked ruff format",
+]
+
+[tasks.test]
+description = "Run tests"
+run = "uv run --locked pytest"
+
+[tasks.test-all]
+description = "Run tests on all supported Python versions"
+run = [
+    "uv run --locked --isolated --python 3.13 pytest",
+    "uv run --locked --isolated --python 3.14 pytest",
+    "uv run --locked --isolated --python 3.15 pytest",
+]
+
+[tasks.build]
+description = "Build the source distribution and wheel"
+run = "uv build"
+
+[tasks.docker-build]
+description = "Build the container image"
+run = "docker build -t in-game-messages:latest ."

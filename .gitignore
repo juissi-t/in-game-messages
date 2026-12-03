@@ -1,9 +1,11 @@
 .env
+.venv/
 .vscode/
 messages*.mbox
 messages*.csv
 .pytest_cache/
-.mypy_cache/
+.ruff_cache/
 __pycache__
 build/
-in_game_messages.egg-info/
+dist/
+*.egg-info/

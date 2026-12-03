@@ -1,13 +1,12 @@
-# -*- coding: utf-8 -*-
 """Cli interface for sending in-game messages to Slack."""
 
 import logging
+from http import HTTPStatus
 from pathlib import Path
-from typing import Dict, List, Optional
 
-from discord import Intents
 import requests
 import typer
+from discord import Intents
 
 from in_game_messages.discord_messaging import DiscordMessaging
 from in_game_messages.exporting import Exporting
@@ -57,7 +56,7 @@ def slack(
 def discord(
     discord_bot_token: str = typer.Option(..., envvar="DISCORD_BOT_TOKEN"),
     discord_channel_id: int = typer.Option(..., envvar="DISCORD_CHANNEL_ID"),
-    discord_user_ids: Optional[List[int]] = typer.Option(
+    discord_user_ids: list[int] | None = typer.Option(
         None,
         envvar="DISCORD_USER_IDS",
         help="List of Discord user IDs which will be added to threads",
@@ -90,7 +89,7 @@ def discord(
 
 @export_app.command()
 def running_to_mbox(
-    outdir: Path = typer.Argument(..., help="Directory to store mailbox files in")
+    outdir: Path = typer.Argument(..., help="Directory to store mailbox files in"),
 ):
     """Export planets.nu in-game messages for all your running games to a mailbox."""
     logger.info("Getting list of active games.")
@@ -105,7 +104,7 @@ def running_to_mbox(
 def csv(
     outfile: Path = typer.Argument(
         ..., help="Path of the CSV file to use (will be overwritten!)"
-    )
+    ),
 ):
     """Export planets.nu in-game messages to a CSV (comma-separated values) file."""
     logger.info("Fetching messages for game %s.", planets["game_id"])
@@ -134,8 +133,7 @@ def mbox(outfile: Path = typer.Argument(..., help="Path of the mailbox to use"))
 @app.callback()
 @export_app.callback(help="Export in-game messages to various formats.")
 @send_app.callback(help="Send in-game messages to instant messaging systems.")
-# pylint: disable=too-many-arguments
-def main(
+def main(  # noqa: PLR0913, PLR0917 - CLI options
     planets_api_key: str = typer.Option(
         default=None,
         envvar="PLANETS_API_KEY",
@@ -187,7 +185,7 @@ def _login(username: str, password: str) -> str:
     """Return planets.nu API key after logging in using username and password."""
     payload = {"username": username, "password": password}
     response = requests.post("https://api.planets.nu/login", data=payload, timeout=30)
-    if response.status_code == 200:
+    if response.status_code == HTTPStatus.OK:
         json_doc = response.json()
         if "apikey" in json_doc:
             logger.info("Login to planets.nu successful.")
@@ -197,13 +195,13 @@ def _login(username: str, password: str) -> str:
     raise typer.Exit()
 
 
-def _get_running_games(apikey: str) -> Dict:
+def _get_running_games(apikey: str) -> dict:
     """Return a list of running games for a user."""
     payload = {"apikey": apikey}
     response = requests.post(
         "https://api.planets.nu/account/mygames", data=payload, timeout=30
     )
-    if response.status_code == 200:
+    if response.status_code == HTTPStatus.OK:
         json_doc = response.json()
         games = {}
         if "games" in json_doc:

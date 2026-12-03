@@ -1,5 +1,6 @@
 """Slack Messaging module and for sending in-game messages to Slack."""
 
+import html
 import logging
 import re
 import time
@@ -7,6 +8,7 @@ from pathlib import Path
 
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
+from slack_sdk.http_retry import all_builtin_retry_handlers
 from slack_sdk.web.slack_response import SlackResponse
 
 from .mbox import Mbox
@@ -23,7 +25,10 @@ class SlackMessaging:
         """Class constructor."""
         super().__init__()
         self.slack_channel_id = slack_channel_id
-        self.slack_client = WebClient(token=slack_bot_token)
+        # The default handlers don't retry when hitting a rate limit
+        self.slack_client = WebClient(
+            token=slack_bot_token, retry_handlers=all_builtin_retry_handlers()
+        )
         self.logger = logging.getLogger(__name__)
 
     def send_slack_message(
@@ -138,8 +143,13 @@ class SlackMessaging:
     @staticmethod
     def construct_slack_message(message: dict) -> str:
         """Construct a Slack message from an in-game message."""
+
+        def escape(text: str) -> str:
+            # Slack uses these characters for links and mentions
+            return html.escape(html.unescape(text), quote=False)
+
         turn_str = f"*Turn {message['turn']}*"
-        to_str = f"*To:* {', '.join(message['recipients'].keys())}"
+        to_str = f"*To:* {escape(', '.join(message['recipients'].keys()))}"
         date_str = f"*Date*: {message['dateadded']}"
-        body_str = message["message"].replace("<br/>", "\n")
+        body_str = escape(message["message"].replace("<br/>", "\n"))
         return f"{turn_str}\n{to_str}\n{date_str}\n\n{body_str}"

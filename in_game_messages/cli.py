@@ -189,7 +189,8 @@ def main(  # noqa: PLR0913, PLR0917 - CLI options
     planets_race_id: str | None = typer.Option(
         default=None,
         envvar="PLANETS_RACE_ID",
-        help="Race ID to fetch messages for. Fetch for all players if empty "
+        help="Race ID to fetch messages for, or your player number if the game has "
+        "several players with the same race. Fetch for all players if empty "
         "(fetching messages for all players works only for finished games).",
     ),
     planets_game_id: str | None = typer.Option(

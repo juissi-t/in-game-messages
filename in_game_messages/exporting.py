@@ -56,6 +56,7 @@ class Exporting:
                             "message_id": reply["id"],
                             "parent_id": msg["id"],
                             "turn": reply["turn"],
+                            "datetime": reply["dateadded"],
                             "sender": reply["sourcename"],
                             "recipients": ", ".join(reply["recipients"].keys()),
                             "message": reply["message"].replace("<br/>", "\r\n"),

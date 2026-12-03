@@ -72,7 +72,7 @@ class Messaging:
                     "icons": self.icon_from_message(message),
                 }
                 message["replies"] = []
-                for reply in message["_replies"]:
+                for reply in message["_replies"] or []:
                     reply["parentmsgid"] = message["msgid"]
                     reply["threadindex"] = self.construct_outlook_thread_index(
                         reply, message["threadindex"]
@@ -98,10 +98,10 @@ class Messaging:
         return []
 
     def get_all_messages_from_game(self, planets_game_id: str) -> list:
-        """Get messages for all races from a game."""
+        """Get messages for all players from a game."""
         messages = []
-        for race_id in self.get_race_ids_for_game(planets_game_id):
-            messages.extend(self.get_messages_from_game(planets_game_id, race_id))
+        for player_id in self.get_player_ids_for_game(planets_game_id):
+            messages.extend(self.get_messages_from_game(planets_game_id, player_id))
         # Deduplicate the list
         dedup_messages = []
         for message in messages:
@@ -109,23 +109,26 @@ class Messaging:
                 dedup_messages.append(message)
         return sorted(dedup_messages, key=lambda x: x["dateadded"])
 
-    def get_race_ids_for_game(self, planets_game_id: str) -> list:
-        """Get race IDs from a game."""
-        race_ids = []
+    def get_player_ids_for_game(self, planets_game_id: str) -> list[str]:
+        """Get player IDs from a game.
+
+        These are the same as race IDs only in games with one player for each race.
+        """
+        player_ids = []
         payload = {"apikey": self.planets_api_key, "gameid": planets_game_id}
         document = planets_post("game/loadinfo?version=1", payload)
         if "players" in document:
             for player in document["players"]:
-                race_ids.append(player["raceid"])
+                player_ids.append(str(player["id"]))
         else:
-            self.logger.info("No races found for game %s.", planets_game_id)
-        return race_ids
+            self.logger.info("No players found for game %s.", planets_game_id)
+        return player_ids
 
     def get_message_participants(self, message: dict) -> dict:
         """Get a dict of message participants and their faux emails."""
         # Create a participants list with both sender and recipients
         participants = {}
-        for name in message["targetname"].split(","):
+        for name in (message["targetname"] or message["sourcename"]).split(","):
             participants[name.strip()] = self.email_from_name(
                 name.strip(), message["gameid"]
             )
@@ -200,8 +203,11 @@ class Messaging:
     @staticmethod
     def email_from_name(name: str, game_id: str) -> str:
         """Create a faux e-mail address from an in-game name."""
+        # Remove the race, and characters which have a special meaning in addresses
         address = re.sub(r"\([^()]*\)", "", name)
-        return f'"{name}" <{address.replace(" ", "")}@{game_id}.planets.nu>'
+        address = re.sub(r'[\s"(),:;<>@\[\\\]]', "", address)
+        display_name = name.replace("\\", "\\\\").replace('"', '\\"')
+        return f'"{display_name}" <{address}@{game_id}.planets.nu>'
 
     @staticmethod
     def icon_from_message(message: dict) -> dict:

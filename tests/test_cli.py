@@ -198,11 +198,16 @@ def test_export_csv(planets_api, all_messages, tmp_path):
     planets_api.documents["account/ingameactivity"] = all_messages
     assert run(KEY, GAME, RACE, "export", "csv", "out.csv").exit_code == 0
     with open(tmp_path / "out.csv", newline="", encoding="utf-8") as csvfile:
-        assert len(list(csv.DictReader(csvfile))) == 3
+        rows = list(csv.DictReader(csvfile))
+    assert [(row["parent_id"], row["datetime"]) for row in rows] == [
+        ("0", "2020-06-12T04:02:08"),
+        ("4800541", "2020-06-12T05:46:14"),
+        ("0", "2020-07-06T04:17:23"),
+    ]
 
 
 def test_export_mbox_for_all_players(planets_api, all_messages, tmp_path):
-    planets_api.documents["game/loadinfo"] = {"players": [{"raceid": 1}]}
+    planets_api.documents["game/loadinfo"] = {"players": [{"id": 1, "raceid": 2}]}
     planets_api.documents["account/ingameactivity"] = all_messages
     assert run(KEY, GAME, "export", "mbox", "out.mbox").exit_code == 0
     assert len(mailbox.mbox(tmp_path / "out.mbox")) == 3

@@ -13,6 +13,7 @@ from in_game_messages.discord_messaging import DiscordMessaging
 from in_game_messages.exporting import Exporting
 from in_game_messages.messaging import Messaging
 from in_game_messages.models import Message
+from in_game_messages.outbox import MessagingService, Outbox
 from in_game_messages.planets_api import PlanetsApi, PlanetsError
 from in_game_messages.slack_messaging import SlackMessaging
 
@@ -66,20 +67,7 @@ def slack(
     slack_channel_id: str = typer.Option(..., envvar="SLACK_CHANNEL_ID"),
 ):
     """Send planets.nu in-game messages to Slack."""
-    settings: Settings = ctx.obj
-    game_id = settings.game_id()
-    messages = _get_messages(settings.api(), game_id, settings.race_id())
-    if messages:
-        logger.info("Sending messages from game %s to Slack.", game_id)
-        slack_messaging = SlackMessaging(
-            slack_bot_token,
-            slack_channel_id,
-        )
-        try:
-            slack_messaging.send_new_messages_to_slack(messages, game_id)
-        except SlackApiError as err:
-            _fail(f"Sending messages to Slack failed: {err}")
-        logger.info("Messages sent.")
+    _send(ctx.obj, SlackMessaging(slack_bot_token, slack_channel_id))
 
 
 @send_app.command()
@@ -94,19 +82,10 @@ def discord(
     ),
 ):
     """Send planets.nu in-game messages to Discord."""
-    settings: Settings = ctx.obj
-    game_id = settings.game_id()
-    messages = _get_messages(settings.api(), game_id, settings.race_id())
-    if messages:
-        logger.info("Sending messages from game %s to Discord.", game_id)
-        discord_messaging = DiscordMessaging(
-            discord_bot_token, discord_channel_id, discord_user_ids
-        )
-        try:
-            discord_messaging.send_new_messages_to_discord(messages, game_id)
-        except DiscordException as err:
-            _fail(f"Sending messages to Discord failed: {err}")
-        logger.info("Messages sent.")
+    _send(
+        ctx.obj,
+        DiscordMessaging(discord_bot_token, discord_channel_id, discord_user_ids),
+    )
 
 
 @export_app.command()
@@ -259,6 +238,21 @@ def _get_messages(api: PlanetsApi, game_id: str, race_id: str | None) -> list[Me
         return _fetch(api, game_id, race_id)
     except PlanetsError as err:
         _fail(f"Could not get messages from game {game_id}: {err}")
+
+
+def _send(settings: Settings, service: MessagingService) -> None:
+    """Send new messages to a messaging service."""
+    game_id = settings.game_id()
+    messages = _get_messages(settings.api(), game_id, settings.race_id())
+    if not messages:
+        return
+    logger.info("Sending messages from game %s to %s.", game_id, service.name)
+    outbox = Outbox(messages, Path(f"messages-{game_id}.mbox"))
+    try:
+        service.send(outbox)
+    except (DiscordException, SlackApiError) as err:
+        _fail(f"Sending messages to {service.name} failed: {err}")
+    logger.info("Messages sent.")
 
 
 def _save_mbox(messages: list[Message], game_id: str, outfile: Path) -> None:

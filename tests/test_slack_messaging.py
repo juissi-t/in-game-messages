@@ -1,4 +1,3 @@
-import mailbox
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
 
@@ -6,6 +5,8 @@ import pytest
 from slack_sdk.errors import SlackApiError
 from slack_sdk.web.client import WebClient
 
+from in_game_messages.mbox import Mbox
+from in_game_messages.outbox import Outbox
 from in_game_messages.slack_messaging import SlackMessaging
 
 
@@ -51,23 +52,24 @@ def test_send_slack_message_error(monkeypatch, sender, sleepless):
     assert "Test exception" in str(excinfo.value)
 
 
-def test_send_new_messages_to_slack(monkeypatch, tmp_path, messages, sleepless):
-    def mock_get_permalink(*args, **kwargs):
-        return {"permalink": "https://2"}
+def test_send(monkeypatch, tmp_path, messages, sleepless):
+    sent = []
 
-    def mock_post_message(*args, **kwargs):
-        return {"ts": "2"}
+    def mock_post_message(self, **kwargs):
+        sent.append(kwargs)
+        return {"ts": str(len(sent))}
+
+    def mock_get_permalink(self, **kwargs):
+        return {"permalink": f"https://{kwargs['message_ts']}"}
 
     monkeypatch.setattr(WebClient, "chat_getPermalink", mock_get_permalink)
     monkeypatch.setattr(WebClient, "chat_postMessage", mock_post_message)
 
-    mbox_path = tmp_path / "mbox"
-    slack_messaging = SlackMessaging("abcd", "#channel")
-    slack_messaging.send_new_messages_to_slack(messages, "374955", mbox_path)
-    # We don't have a good way to see the messages were posted successfully other
-    # than checking they exist in the mailbox afterwards
-    mailbox_mbox = mailbox.mbox(mbox_path)
-    assert mailbox_mbox.__len__() == 3
+    SlackMessaging("abcd", "#channel").send(Outbox(messages, tmp_path / "mbox"))
+    # The reply is sent to a thread, followed by a link to it in the channel
+    assert [message.get("thread_ts") for message in sent] == [None, "1", None, None]
+    assert sent[2]["text"] == "<https://2|New message in thread>"
+    assert list(Mbox(tmp_path / "mbox").get_message_ids().values()) == ["1", "2", "4"]
 
 
 def test_construct_slack_message(full_message):

@@ -54,7 +54,7 @@ To send messages to a Slack channel, you need to specify the game ID, race ID, S
 % in-game-messages send slack
 INFO:in_game_messages.cli:Fetching messages for game 123456.
 INFO:in_game_messages.cli:Sending messages from game 123456 to Slack.
-INFO:in_game_messages.slack_messaging:Message <5065809.0@123456.planets.nu> sent to Slack successfully.
+INFO:in_game_messages.outbox:Message <5065809.0@123456.planets.nu> sent successfully.
 INFO:in_game_messages.cli:Messages sent.
 ```
 
@@ -64,7 +64,7 @@ Using command line options:
 % in-game-messages send --planets-api-key="<your API key>" --planets-game-id="123456" --planets-race-id="7" slack --slack-bot-token="<your Slack bot token>" --slack-channel-id="<your Slack channel ID>"
 INFO:in_game_messages.cli:Fetching messages for game 123456.
 INFO:in_game_messages.cli:Sending messages from game 123456 to Slack.
-INFO:in_game_messages.slack_messaging:Message <5065809.0@123456.planets.nu> sent to Slack successfully.
+INFO:in_game_messages.outbox:Message <5065809.0@123456.planets.nu> sent successfully.
 INFO:in_game_messages.cli:Messages sent.
 ```
 
@@ -225,7 +225,6 @@ If you wish to share your new features and bug fixes, I'd be happy to receive th
 Here's an unordered list of future improvements to the project:
 
 - Package the project as a Python package and publish in GitHub.
-- Create a utility class for sending in-game messages.
 - More command-line commands for different purposes, e.g. sending messages to other messaging systems than Slack.
 - Running the tool continuously for multiple games, sending messages to game-specific channels.
 

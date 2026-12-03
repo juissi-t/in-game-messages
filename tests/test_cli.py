@@ -7,7 +7,6 @@ from discord import DiscordException
 from slack_sdk.errors import SlackApiError
 from typer.testing import CliRunner
 
-from in_game_messages import cli
 from in_game_messages.cli import app
 from in_game_messages.discord_messaging import DiscordMessaging
 from in_game_messages.slack_messaging import SlackMessaging
@@ -34,14 +33,10 @@ def clean_environment(monkeypatch, tmp_path):
 def slack_sent(monkeypatch):
     sent = []
 
-    class FakeSlackMessaging:
-        def __init__(self, token, channel):
-            pass
+    def send(self, outbox):
+        sent.append(len(outbox.messages))
 
-        def send_new_messages_to_slack(self, messages, game_id):
-            sent.append((game_id, len(messages)))
-
-    monkeypatch.setattr(cli, "SlackMessaging", FakeSlackMessaging)
+    monkeypatch.setattr(SlackMessaging, "send", send)
     return sent
 
 
@@ -96,7 +91,9 @@ def test_options_after_command_or_group(planets_api, all_messages, slack_sent, a
     planets_api.documents["account/ingameactivity"] = all_messages
     result = run(*args)
     assert result.exit_code == 0
-    assert slack_sent == [("374955", 2)]
+    assert slack_sent == [2]
+    (request,) = planets_api.called("account/ingameactivity")
+    assert request == {"apikey": "abcd", "gameid": "374955", "playerid": "7"}
 
 
 @pytest.mark.parametrize("args", [[GAME, "send"], ["send", GAME]])
@@ -109,7 +106,9 @@ def test_options_override_environment(planets_api, all_messages, slack_sent, arg
     }
     result = run(*args, *SLACK, env=env)
     assert result.exit_code == 0
-    assert slack_sent == [("374955", 2)]
+    assert slack_sent == [2]
+    (request,) = planets_api.called("account/ingameactivity")
+    assert request == {"apikey": "abcd", "gameid": "374955", "playerid": "7"}
 
 
 @pytest.mark.parametrize(
@@ -167,29 +166,27 @@ def test_no_messages_is_not_an_error(planets_api, command):
 
 
 @pytest.mark.parametrize(
-    ("command", "sender", "method", "error"),
+    ("command", "service", "error"),
     [
         (
             SLACK,
             SlackMessaging,
-            "send_new_messages_to_slack",
             SlackApiError("not_in_channel", {}),
         ),
         (
             DISCORD,
             DiscordMessaging,
-            "send_new_messages_to_discord",
             DiscordException("Unknown channel"),
         ),
     ],
 )
 def test_sending_error_fails(
-    monkeypatch, planets_api, all_messages, command, sender, method, error
+    monkeypatch, planets_api, all_messages, command, service, error
 ):
     def fail(*args):
         raise error
 
-    monkeypatch.setattr(sender, method, fail)
+    monkeypatch.setattr(service, "send", fail)
     planets_api.documents["account/ingameactivity"] = all_messages
     assert run(KEY, GAME, RACE, "send", *command).exit_code == 1
 

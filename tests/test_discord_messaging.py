@@ -218,3 +218,11 @@ def test_long_message_is_split(full_message):
     first, second = DiscordMessaging.construct_discord_messages(full_message)
     assert first.description == "a" * 4096
     assert second.description == "b" * 10
+
+
+def test_game_name_is_shown(fake_discord, messages, tmp_path):
+    discord_messaging = DiscordMessaging("token", CHANNEL_ID, show_game_name=True)
+    discord_messaging.send(Outbox(messages, tmp_path / "mbox"))
+    (embed,) = fake_discord.sent[CHANNEL_ID][0]["embeds"]
+    assert embed["title"] == "***Leshy Sector - Turn 4***"
+    assert fake_discord.threads == {100: "Leshy Sector - Turn 4 - Leshy Sector"}

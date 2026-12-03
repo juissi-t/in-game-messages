@@ -110,3 +110,8 @@ def test_rate_limited_message_is_retried(monkeypatch, sender, sleepless):
         assert slack_messaging.send_slack_message("Test", sender)["ts"] == "1"
         server.shutdown()
     assert statuses == []
+
+
+def test_game_name_is_shown(full_message):
+    message = SlackMessaging.construct_slack_message(full_message, show_game_name=True)
+    assert message.startswith("*Leshy Sector - Turn 21*\n")

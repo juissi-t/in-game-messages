@@ -210,6 +210,27 @@ def test_mark_as_sent(planets_api, all_messages, caplog, command):
     assert "Would send 0 messages." in caplog.text
 
 
+def test_send_all_running(running_games, slack_sent, tmp_path):
+    # Game and race IDs are ignored
+    assert run(KEY, GAME, RACE, "send", *SLACK, "--all-running").exit_code == 0
+    assert slack_sent == [2]
+    assert [path.name for path in tmp_path.iterdir()] == ["messages-2.mbox"]
+    assert [
+        (data["gameid"], data["playerid"])
+        for data in running_games.called("account/ingameactivity")
+    ] == [("1", "11"), ("2", "12")]
+
+
+def test_send_all_running_continues_after_error(
+    running_games, all_messages, slack_sent
+):
+    running_games.documents["account/ingameactivity"] = lambda data: (
+        all_messages if data["gameid"] == "2" else {"success": False, "error": "x"}
+    )
+    assert run(KEY, "send", *SLACK, "--all-running").exit_code == 1
+    assert slack_sent == [2]
+
+
 def test_dry_run_and_mark_as_sent_fails(planets_api):
     result = run(KEY, GAME, RACE, "send", *SLACK, "--dry-run", "--mark-as-sent")
     assert result.exit_code == 1

@@ -28,11 +28,13 @@ class DiscordMessaging:
         discord_bot_token: str,
         discord_channel_id: int,
         discord_user_ids: list[int] | None = None,
+        show_game_name: bool = False,
     ) -> None:
         """Class constructor."""
         self.discord_bot_token = discord_bot_token
         self.discord_channel_id = discord_channel_id
         self.discord_user_ids = discord_user_ids or []
+        self.show_game_name = show_game_name
         self.logger = logging.getLogger(__name__)
 
     def send(self, outbox: Outbox) -> None:
@@ -99,14 +101,14 @@ class DiscordMessaging:
             # Fetched channels have only the guild ID, which isn't enough for threads
             channel.guild = await client.fetch_guild(channel.guild.id)
         message = await channel.fetch_message(discord_id)
-        name = f"Turn {msg.turn} - {msg.sender.name}"
+        name = f"{msg.heading(self.show_game_name)} - {msg.sender.name}"
         thread = await message.create_thread(name=name[:MAX_THREAD_NAME_LENGTH])
         for user_id in self.discord_user_ids:
             await thread.add_user(discord.Object(user_id))
 
     async def _send(self, channel: discord.abc.Messageable, message: Message) -> int:
         """Send a message to a channel or a thread, and return its Discord ID."""
-        embeds = self.construct_discord_messages(message)
+        embeds = self.construct_discord_messages(message, self.show_game_name)
         # Let's not overwhelm Discord API
         await asyncio.sleep(2)
         sent = await channel.send(embed=embeds[0])
@@ -115,7 +117,9 @@ class DiscordMessaging:
         return sent.id
 
     @staticmethod
-    def construct_discord_messages(message: Message) -> list[discord.Embed]:
+    def construct_discord_messages(
+        message: Message, show_game_name: bool = False
+    ) -> list[discord.Embed]:
         """Construct Discord embeds from an in-game message.
 
         Long messages are split to multiple embeds, which need to be sent separately
@@ -129,7 +133,7 @@ class DiscordMessaging:
 
         first = discord.Embed(
             timestamp=message.date,
-            title=f"***Turn {message.turn}***",
+            title=f"***{message.heading(show_game_name)}***",
             description=parts[0],
         )
         first.set_author(

@@ -1,5 +1,6 @@
 .coverage
 .env
+secret.env
 .venv/
 .vscode/
 messages*.mbox

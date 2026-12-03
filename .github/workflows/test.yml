@@ -56,3 +56,43 @@ jobs:
         run: docker build -t in-game-messages:ci .
       - name: Check that the tool starts
         run: docker run --rm in-game-messages:ci in-game-messages --help
+
+  kubernetes-example:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: examples/kubernetes
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Render manifests
+        run: |
+          cp secret.env.example secret.env
+          # Don't run the scheduled job, as it would call planets.nu
+          kubectl kustomize . | sed 's/suspend: false/suspend: true/' > "$RUNNER_TEMP/manifests.yaml"
+          grep 'suspend: true' "$RUNNER_TEMP/manifests.yaml"
+      - name: Create a cluster with the image
+        run: |
+          image=$(awk '$1 == "image:" {print $2}' "$RUNNER_TEMP/manifests.yaml")
+          docker build -t "$image" ../..
+          kind create cluster --wait 120s
+          kind load docker-image "$image"
+      - name: Deploy
+        run: kubectl apply -f "$RUNNER_TEMP/manifests.yaml"
+      - name: Check that the tool starts and its files are persisted
+        run: |
+          run_job() {
+            kubectl create job "$1" --from=cronjob/in-game-messages --dry-run=client -o json \
+              | jq --arg script "$2" \
+                '.spec.template.spec.containers[0].command = ["sh", "-euc", $script]' \
+              | kubectl apply -f -
+            kubectl wait --for=condition=Complete --timeout=120s "job/$1" || {
+              kubectl describe pods
+              kubectl logs "job/$1"
+              exit 1
+            }
+          }
+          # shellcheck disable=SC2016 # Variables are expanded in the container
+          run_job first 'in-game-messages send slack --help
+            test -n "$PLANETS_API_KEY" && test -n "$PLANETS_GAME_ID"
+            echo test > messages-1.mbox'
+          run_job second 'grep test messages-1.mbox'

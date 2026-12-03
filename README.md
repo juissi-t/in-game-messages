@@ -117,6 +117,10 @@ Messages sent to Discord are stored in a mailbox file in the directory where the
 | `--planets-game-id` | `PLANETS_GAME_ID` | Game ID for the game you want to fetch messages from. |
 | `--planets-race-id` | `PLANETS_RACE_ID` | Race ID in the game to fetch messages for. |
 
+### Sending messages regularly
+
+To send new messages regularly, run the tool for example with cron. There's also an [example for running the tool in Kubernetes](examples/kubernetes/README.md).
+
 ### Exporting messages to files
 
 It's possible to export messages in either comma separated values (CSV) file or as a mailbox file. CSV file can be imported to a spreadsheet program for analysis, while mailbox can be imported to an e-mail client to read messages in a threaded view. To import the messages to [Thunderbird](https://www.thunderbird.net/), you can use the [ImportExportTools NG](https://addons.thunderbird.net/en-US/thunderbird/addon/importexporttools-ng/) add-on.

@@ -10,6 +10,26 @@ from datetime import UTC, datetime, timedelta
 import requests
 
 
+class PlanetsError(Exception):
+    """Raised when a planets.nu API call fails."""
+
+
+def planets_post(path: str, payload: dict) -> dict:
+    """Call the planets.nu API and return the response document."""
+    try:
+        resp = requests.post(f"https://api.planets.nu/{path}", data=payload, timeout=30)
+        resp.raise_for_status()
+        document = resp.json()
+    except requests.RequestException as err:
+        raise PlanetsError(f"Calling planets.nu failed: {err}") from err
+    # Errors are returned with the HTTP status 200
+    if document.get("success") is False:
+        # Server errors contain a stack trace after the first line
+        error = str(document.get("error", "unknown error")).split("\n")[0].strip()
+        raise PlanetsError(f"planets.nu returned an error: {error}")
+    return document
+
+
 class Messaging:
     """A class to fetch messages for a game from planets.nu."""
 
@@ -29,15 +49,11 @@ class Messaging:
             "playerid": planets_race_id,
         }
 
-        resp = requests.post(
-            "https://api.planets.nu/account/ingameactivity",
-            data=payload,
-            timeout=30,
-        )
+        document = planets_post("account/ingameactivity", payload)
 
-        if "activity" in resp.json():
+        if "activity" in document:
             messages = []
-            activity = resp.json()["activity"]
+            activity = document["activity"]
             for message in sorted(activity, key=lambda x: x["dateadded"]):
                 message["msgid"] = self.construct_msg_id(message)
                 message["threadindex"] = self.construct_outlook_thread_index(message)
@@ -78,7 +94,7 @@ class Messaging:
                 messages.append(message)
             return messages
 
-        self.logger.info("No messages found. Response: %s", resp.json())
+        self.logger.info("No messages found. Response: %s", document)
         return []
 
     def get_all_messages_from_game(self, planets_game_id: str) -> list:
@@ -97,13 +113,9 @@ class Messaging:
         """Get race IDs from a game."""
         race_ids = []
         payload = {"apikey": self.planets_api_key, "gameid": planets_game_id}
-        resp = requests.post(
-            "https://api.planets.nu/game/loadinfo?version=1",
-            data=payload,
-            timeout=30,
-        )
-        if "players" in resp.json():
-            for player in resp.json()["players"]:
+        document = planets_post("game/loadinfo?version=1", payload)
+        if "players" in document:
+            for player in document["players"]:
                 race_ids.append(player["raceid"])
         else:
             self.logger.info("No races found for game %s.", planets_game_id)

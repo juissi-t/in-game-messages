@@ -181,7 +181,7 @@ Run `mise install` to install uv, and `mise run install-dev` to install the proj
 
 | Command | Explanation |
 | ------- | ----------- |
-| `mise run test` | Run tests. |
+| `mise run test` | Run tests and check that enough of the code is covered. |
 | `mise run test-all` | Run tests on all supported Python versions. |
 | `mise run lint` | Lint, check formatting and check types. |
 | `mise run format` | Format code and apply automatic lint fixes. |
@@ -225,7 +225,6 @@ Here's an unordered list of future improvements to the project:
 - Move Planets.Nu API calls to their own class.
 - More command-line commands for different purposes, e.g. sending messages to other messaging systems than Slack.
 - Running the tool continuously for multiple games, sending messages to game-specific channels.
-- Add tests for Discord.
 
 ## License
 

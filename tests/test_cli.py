@@ -3,10 +3,14 @@ import logging
 import mailbox
 
 import pytest
+from discord import DiscordException
+from slack_sdk.errors import SlackApiError
 from typer.testing import CliRunner
 
 from in_game_messages import cli
 from in_game_messages.cli import app
+from in_game_messages.discord_messaging import DiscordMessaging
+from in_game_messages.slack_messaging import SlackMessaging
 
 KEY = "--planets-api-key=abcd"
 GAME = "--planets-game-id=374955"
@@ -160,6 +164,34 @@ def test_api_error_fails(planets_api, command):
 def test_no_messages_is_not_an_error(planets_api, command):
     planets_api.documents["account/ingameactivity"] = {"activity": []}
     assert run(KEY, GAME, RACE, *command).exit_code == 0
+
+
+@pytest.mark.parametrize(
+    ("command", "sender", "method", "error"),
+    [
+        (
+            SLACK,
+            SlackMessaging,
+            "send_new_messages_to_slack",
+            SlackApiError("not_in_channel", {}),
+        ),
+        (
+            DISCORD,
+            DiscordMessaging,
+            "send_new_messages_to_discord",
+            DiscordException("Unknown channel"),
+        ),
+    ],
+)
+def test_sending_error_fails(
+    monkeypatch, planets_api, all_messages, command, sender, method, error
+):
+    def fail(*args):
+        raise error
+
+    monkeypatch.setattr(sender, method, fail)
+    planets_api.documents["account/ingameactivity"] = all_messages
+    assert run(KEY, GAME, RACE, "send", *command).exit_code == 1
 
 
 def test_export_csv(planets_api, all_messages, tmp_path):

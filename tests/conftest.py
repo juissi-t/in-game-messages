@@ -1,5 +1,7 @@
+import asyncio
 import copy
 import json
+import time
 
 import pytest
 import requests
@@ -33,6 +35,15 @@ def planets_api(monkeypatch):
     api = FakePlanetsApi()
     monkeypatch.setattr(requests, "post", api.post)
     return api
+
+
+@pytest.fixture
+def sleepless(monkeypatch):
+    async def async_sleep(seconds):
+        pass
+
+    monkeypatch.setattr(time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(asyncio, "sleep", async_sleep)
 
 
 @pytest.fixture

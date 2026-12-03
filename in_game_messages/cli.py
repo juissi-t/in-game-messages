@@ -6,7 +6,8 @@ from pathlib import Path
 from typing import NoReturn
 
 import typer
-from discord import Intents
+from discord import DiscordException
+from slack_sdk.errors import SlackApiError
 
 from in_game_messages.discord_messaging import DiscordMessaging
 from in_game_messages.exporting import Exporting
@@ -69,7 +70,10 @@ def slack(
             slack_bot_token,
             slack_channel_id,
         )
-        slack_messaging.send_new_messages_to_slack(messages, game_id)
+        try:
+            slack_messaging.send_new_messages_to_slack(messages, game_id)
+        except SlackApiError as err:
+            _fail(f"Sending messages to Slack failed: {err}")
         logger.info("Messages sent.")
 
 
@@ -90,17 +94,13 @@ def discord(
     messages = _get_messages(settings.api_key(), game_id, settings.race_id())
     if messages:
         logger.info("Sending messages from game %s to Discord.", game_id)
-
-        intents = Intents.default()
-
         discord_messaging = DiscordMessaging(
-            discord_channel_id=discord_channel_id,
-            discord_user_ids=discord_user_ids,
-            game_id=game_id,
-            messages=messages,
-            intents=intents,
+            discord_bot_token, discord_channel_id, discord_user_ids
         )
-        discord_messaging.run(token=discord_bot_token)
+        try:
+            discord_messaging.send_new_messages_to_discord(messages, game_id)
+        except DiscordException as err:
+            _fail(f"Sending messages to Discord failed: {err}")
         logger.info("Messages sent.")
 
 

@@ -1,5 +1,4 @@
 import mailbox
-import time
 
 import pytest
 from slack_sdk.errors import SlackApiError
@@ -7,14 +6,6 @@ from slack_sdk.web.client import WebClient
 
 from in_game_messages.messaging import Messaging
 from in_game_messages.slack_messaging import SlackMessaging
-
-
-@pytest.fixture
-def sleepless(monkeypatch):
-    def sleep(seconds):
-        pass
-
-    monkeypatch.setattr(time, "sleep", sleep)
 
 
 def test_send_slack_message(monkeypatch, sender, sleepless):

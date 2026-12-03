@@ -27,8 +27,8 @@ run = [
 ]
 
 [tasks.test]
-description = "Run tests"
-run = "uv run --locked pytest"
+description = "Run tests and check coverage"
+run = "uv run --locked pytest --cov"
 
 [tasks.test-all]
 description = "Run tests on all supported Python versions"

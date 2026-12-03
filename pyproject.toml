@@ -37,6 +37,7 @@ Changelog = "https://github.com/juissi-t/in-game-messages/blob/main/CHANGELOG.md
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
     "ty>=1.0.0",
     "types-requests>=2.33.0.20261030",
@@ -55,6 +56,15 @@ include = ["/in_game_messages", "/tests", "/CHANGELOG.md"]
 minversion = "9.0"
 testpaths = ["tests"]
 strict = true
+
+[tool.coverage.run]
+source = ["in_game_messages"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 90
 
 [tool.ruff.lint]
 select = [
@@ -78,6 +88,7 @@ convention = "pep257"
 "tests/**" = [
     "D",       # Test names are descriptive enough
     "E501",    # Message fixtures contain long lines
+    "PLR09",   # Fakes and parametrized tests may have many branches and arguments
     "PLR2004", # Literal values are fine in assertions
 ]
 

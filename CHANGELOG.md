@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/juissi-t/in-game-messages/compare/v1.1.0...v1.1.1) (2026-12-03)
+
+
+### Documentation
+
+* use version 1.1.0 in the Kubernetes example ([#535](https://github.com/juissi-t/in-game-messages/issues/535)) ([18e07dc](https://github.com/juissi-t/in-game-messages/commit/18e07dc3c5cada8292a19db28452d51cc4911869))
+
 ## [1.1.0](https://github.com/juissi-t/in-game-messages/compare/v1.0.1...v1.1.0) (2026-12-03)
 
 

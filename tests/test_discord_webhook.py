@@ -9,7 +9,8 @@ from in_game_messages.mbox import Mbox
 from in_game_messages.outbox import Outbox
 
 TOKEN = "a" * 68
-URL = f"https://discord.com/api/webhooks/123456789012345678/{TOKEN}"
+PATH = f"/webhooks/123456789012345678/{TOKEN}"
+URL = f"https://discord.com/api{PATH}"
 
 
 @pytest.fixture
@@ -22,8 +23,9 @@ def sent(monkeypatch, sleepless):
     """Embeds sent to the fake webhook."""
     embeds = []
 
-    def request(method, url, data, **kwargs):
-        assert url.startswith(URL)
+    def request(self, method, url, data, timeout, **kwargs):
+        assert url.endswith(PATH)
+        assert timeout == 30
         payload = json.loads(data)
         embeds.extend(payload["embeds"])
         response = requests.Response()
@@ -54,7 +56,7 @@ def sent(monkeypatch, sleepless):
         ).encode()
         return response
 
-    monkeypatch.setattr(requests, "request", request)
+    monkeypatch.setattr(requests.Session, "request", request)
     return embeds
 
 
@@ -91,10 +93,10 @@ def test_invalid_url(outbox):
 
 
 def test_connection_error_does_not_reveal_url(monkeypatch, sleepless, outbox):
-    def request(method, url, **kwargs):
+    def request(self, method, url, **kwargs):
         raise requests.ConnectionError(f"Max retries exceeded with url: {url}")
 
-    monkeypatch.setattr(requests, "request", request)
+    monkeypatch.setattr(requests.Session, "request", request)
     with pytest.raises(discord.DiscordException) as excinfo:
         DiscordWebhook(URL).send(outbox)
     assert TOKEN not in str(excinfo.getrepr(chain=True, showlocals=False))

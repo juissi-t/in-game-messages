@@ -9,6 +9,17 @@ import requests
 from .discord_messaging import DiscordMessaging
 from .outbox import Outbox, UnsentMessage
 
+TIMEOUT_SECONDS = 30
+
+
+class TimeoutSession(requests.Session):
+    """A session with a timeout, as Pycord doesn't set one for webhooks."""
+
+    def request(self, *args, **kwargs) -> requests.Response:
+        """Send a request."""
+        kwargs.setdefault("timeout", TIMEOUT_SECONDS)
+        return super().request(*args, **kwargs)
+
 
 class DiscordWebhook:
     """A class to send messages to Discord without a bot.
@@ -25,7 +36,9 @@ class DiscordWebhook:
 
     def send(self, outbox: Outbox) -> None:
         """Send all unsent messages to Discord and mark them as sent."""
-        webhook = discord.SyncWebhook.from_url(self.discord_webhook_url)
+        webhook = discord.SyncWebhook.from_url(
+            self.discord_webhook_url, session=TimeoutSession()
+        )
         for unsent in outbox.unsent():
             # Let's not overwhelm Discord API
             time.sleep(2)

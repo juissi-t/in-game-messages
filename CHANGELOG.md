@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.1](https://github.com/juissi-t/in-game-messages/compare/v1.0.0...v1.0.1) (2026-12-03)
+
+
+### Bug Fixes
+
+* export messages of all players and escape Slack messages ([#526](https://github.com/juissi-t/in-game-messages/issues/526)) ([9502345](https://github.com/juissi-t/in-game-messages/commit/95023459073f333ad3feb034ac9822ee94c09171))
+* report failures with exit codes and fix CLI options ([#523](https://github.com/juissi-t/in-game-messages/issues/523)) ([9c3c117](https://github.com/juissi-t/in-game-messages/commit/9c3c117a3eb6a406e5d69415ad11c31f540cbea5))
+* send Discord messages without a gateway connection ([#524](https://github.com/juissi-t/in-game-messages/issues/524)) ([2e0e287](https://github.com/juissi-t/in-game-messages/commit/2e0e287f31abb4be0b652e7ed4500241fac64102))
+
+
+### Documentation
+
+* add an example for running in Kubernetes ([#525](https://github.com/juissi-t/in-game-messages/issues/525)) ([023d8fb](https://github.com/juissi-t/in-game-messages/commit/023d8fb7f3fe55e8c4b2ac91bda168485ea37ede))
+
 ## [1.0.0](https://github.com/juissi-t/in-game-messages/compare/v0.5.2...v1.0.0) (2026-12-03)
 
 

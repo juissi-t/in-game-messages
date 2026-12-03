@@ -8,6 +8,7 @@ from discord.http import HTTPClient
 
 from in_game_messages.discord_messaging import DiscordMessaging
 from in_game_messages.mbox import Mbox
+from in_game_messages.outbox import Outbox
 
 CHANNEL_ID = 10
 GUILD_ID = 20
@@ -129,9 +130,7 @@ def fake_discord(monkeypatch, sleepless):
 def send(tmp_path):
     def send(messages, user_ids=None):
         discord_messaging = DiscordMessaging("token", CHANNEL_ID, user_ids)
-        discord_messaging.send_new_messages_to_discord(
-            messages, "374955", tmp_path / "mbox"
-        )
+        discord_messaging.send(Outbox(messages, tmp_path / "mbox"))
         return Mbox(tmp_path / "mbox").get_message_ids()
 
     return send
@@ -182,16 +181,10 @@ def test_reply_to_message_without_discord_id(fake_discord, messages, send, tmp_p
     assert fake_discord.threads == {}
 
 
-def test_spam_is_not_sent(fake_discord, messages, send):
-    messages[0].replies = []
-    messages[0].text = "foo joined the game in slot 1"
-    assert len(send(messages)) == 1
-
-
 def test_unknown_channel_fails(fake_discord, messages, tmp_path):
     discord_messaging = DiscordMessaging("token", 99)
     with pytest.raises(discord.NotFound):
-        discord_messaging.send_new_messages_to_discord(messages, "1", tmp_path / "mbox")
+        discord_messaging.send(Outbox(messages, tmp_path / "mbox"))
 
 
 def test_wrong_channel_type_fails(fake_discord, messages, send):

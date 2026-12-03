@@ -1,6 +1,6 @@
 FROM ghcr.io/astral-sh/uv:0.13.12 AS uv
 
-FROM python:3.14.10-slim-trixie AS build
+FROM python:3.15.2-slim-trixie AS build
 
 COPY --from=uv /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 \
@@ -19,7 +19,7 @@ COPY README.md LICENSE ./
 COPY in_game_messages ./in_game_messages/
 RUN uv sync --locked --no-dev --no-editable
 
-FROM python:3.14.10-slim-trixie
+FROM python:3.15.2-slim-trixie
 
 COPY --from=build /opt/in-game-messages /opt/in-game-messages
 ENV PATH="/opt/in-game-messages/bin:$PATH"

@@ -128,6 +128,14 @@ To see which messages would be sent without sending them, use the `--dry-run` op
 % in-game-messages send slack --dry-run
 ```
 
+### Sending messages from all running games
+
+To send messages from all your running games to the same channel, use the `--all-running` option. Game and race IDs are not needed. The name of the game is included in the messages. If sending messages from a game fails, the tool continues with the other games and exits with a non-zero status.
+
+```console
+% in-game-messages send slack --all-running
+```
+
 ### Sending messages regularly
 
 To send new messages regularly, run the tool for example with cron. There's also an [example for running the tool in Kubernetes](examples/kubernetes/README.md).
@@ -237,7 +245,7 @@ Here's an unordered list of future improvements to the project:
 
 - Package the project as a Python package and publish in GitHub.
 - More command-line commands for different purposes, e.g. sending messages to other messaging systems than Slack.
-- Running the tool continuously for multiple games, sending messages to game-specific channels.
+- Sending messages from multiple games to game-specific channels.
 
 ## License
 

@@ -22,10 +22,12 @@ class SlackMessaging:
         self,
         slack_bot_token: str,
         slack_channel_id: str,
+        show_game_name: bool = False,
     ) -> None:
         """Class constructor."""
         super().__init__()
         self.slack_channel_id = slack_channel_id
+        self.show_game_name = show_game_name
         # The default handlers don't retry when hitting a rate limit
         self.slack_client = WebClient(
             token=slack_bot_token, retry_handlers=all_builtin_retry_handlers()
@@ -73,21 +75,21 @@ class SlackMessaging:
             # Let's not overwhelm Slack API
             time.sleep(2)
             response = self.send_slack_message(
-                self.construct_slack_message(unsent.message),
+                self.construct_slack_message(unsent.message, self.show_game_name),
                 unsent.message.sender,
                 unsent.parent_id,
             )
             outbox.mark_sent(unsent.message, response["ts"])
 
     @staticmethod
-    def construct_slack_message(message: Message) -> str:
+    def construct_slack_message(message: Message, show_game_name: bool = False) -> str:
         """Construct a Slack message from an in-game message."""
 
         def escape(text: str) -> str:
             # Slack uses these characters for links and mentions
             return html.escape(html.unescape(text), quote=False)
 
-        turn_str = f"*Turn {message.turn}*"
+        turn_str = f"*{escape(message.heading(show_game_name))}*"
         to_str = f"*To:* {escape(', '.join(message.recipients))}"
         date_str = f"*Date*: {message.iso_date}"
         body_str = escape(message.text)

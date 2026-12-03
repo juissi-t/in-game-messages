@@ -17,7 +17,7 @@ from in_game_messages.exporting import Exporting
 from in_game_messages.messaging import Messaging
 from in_game_messages.models import Message
 from in_game_messages.outbox import MessagingService, Outbox
-from in_game_messages.planets_api import PlanetsApi, PlanetsError
+from in_game_messages.planets_api import Game, PlanetsApi, PlanetsError
 from in_game_messages.slack_messaging import SlackMessaging
 
 app = typer.Typer()
@@ -40,6 +40,24 @@ MarkAsSent = Annotated[
         help="Don't send the current messages now or later, only new ones after them.",
     ),
 ]
+
+
+AllRunning = Annotated[
+    bool,
+    typer.Option(
+        "--all-running",
+        help="Send messages from all your running games, ignoring game and race IDs.",
+    ),
+]
+
+
+@dataclass(frozen=True)
+class SendOptions:
+    """Options shared by all commands which send messages."""
+
+    dry_run: bool
+    mark_as_sent: bool
+    all_running: bool
 
 
 @dataclass
@@ -83,10 +101,13 @@ def slack(
     slack_channel_id: str = typer.Option(..., envvar="SLACK_CHANNEL_ID"),
     dry_run: DryRun = False,
     mark_as_sent: MarkAsSent = False,
+    all_running: AllRunning = False,
 ):
     """Send planets.nu in-game messages to Slack."""
-    service = SlackMessaging(slack_bot_token, slack_channel_id)
-    _send(ctx.obj, service, dry_run=dry_run, mark_as_sent=mark_as_sent)
+    service = SlackMessaging(
+        slack_bot_token, slack_channel_id, show_game_name=all_running
+    )
+    _send(ctx.obj, service, SendOptions(dry_run, mark_as_sent, all_running))
 
 
 @send_app.command()
@@ -101,10 +122,16 @@ def discord(
     ),
     dry_run: DryRun = False,
     mark_as_sent: MarkAsSent = False,
+    all_running: AllRunning = False,
 ):
     """Send planets.nu in-game messages to Discord."""
-    service = DiscordMessaging(discord_bot_token, discord_channel_id, discord_user_ids)
-    _send(ctx.obj, service, dry_run=dry_run, mark_as_sent=mark_as_sent)
+    service = DiscordMessaging(
+        discord_bot_token,
+        discord_channel_id,
+        discord_user_ids,
+        show_game_name=all_running,
+    )
+    _send(ctx.obj, service, SendOptions(dry_run, mark_as_sent, all_running))
 
 
 @export_app.command()
@@ -121,14 +148,8 @@ def running_to_mbox(
     """Export planets.nu in-game messages for all your running games to a mailbox."""
     settings: Settings = ctx.obj
     api = settings.api()
-    logger.info("Getting list of active games.")
-    try:
-        games = api.get_running_games()
-    except PlanetsError as err:
-        _fail(f"Failed to get running games from planets.nu. {err}")
-    logger.info("Found games: %s", ", ".join(game.id for game in games))
     failed = []
-    for game in games:
+    for game in _get_running_games(api):
         # Game names are free text, so they might contain directory separators
         name = game.name.replace("/", "_").replace("\\", "_")
         try:
@@ -259,30 +280,69 @@ def _get_messages(api: PlanetsApi, game_id: str, race_id: str | None) -> list[Me
         _fail(f"Could not get messages from game {game_id}: {err}")
 
 
-def _send(
-    settings: Settings, service: MessagingService, *, dry_run: bool, mark_as_sent: bool
-) -> None:
-    """Send new messages to a messaging service."""
-    if dry_run and mark_as_sent:
+def _get_running_games(api: PlanetsApi) -> list[Game]:
+    """Return running games, or exit if they can't be fetched."""
+    logger.info("Getting list of active games.")
+    try:
+        games = api.get_running_games()
+    except PlanetsError as err:
+        _fail(f"Failed to get running games from planets.nu. {err}")
+    logger.info("Found games: %s", ", ".join(game.id for game in games))
+    return games
+
+
+def _send(settings: Settings, service: MessagingService, options: SendOptions) -> None:
+    """Send new messages from one or all running games to a messaging service."""
+    if options.dry_run and options.mark_as_sent:
         _fail("Use only one of --dry-run and --mark-as-sent.")
-    game_id = settings.game_id()
-    messages = _get_messages(settings.api(), game_id, settings.race_id())
+    if options.all_running:
+        api = settings.api()
+        games = {game.id: game.player_id for game in _get_running_games(api)}
+    else:
+        games = {settings.game_id(): settings.race_id()}
+        api = settings.api()
+
+    failed = []
+    for game_id, player_id in games.items():
+        try:
+            _send_game(api, game_id, player_id, service, options)
+        except PlanetsError as err:
+            logger.error("Could not get messages from game %s: %s", game_id, err)
+            failed.append(game_id)
+        except (DiscordException, SlackApiError) as err:
+            logger.error(
+                "Sending messages from game %s to %s failed: %s",
+                game_id,
+                service.name,
+                err,
+            )
+            failed.append(game_id)
+    if failed:
+        _fail(f"Failed games: {', '.join(failed)}")
+
+
+def _send_game(
+    api: PlanetsApi,
+    game_id: str,
+    player_id: str,
+    service: MessagingService,
+    options: SendOptions,
+) -> None:
+    """Send new messages from a game to a messaging service."""
+    messages = _fetch(api, game_id, player_id)
     if not messages:
         return
     mbox_path = Path(f"messages-{game_id}.mbox")
-    if dry_run:
+    if options.dry_run:
         _show_unsent(messages, mbox_path)
         return
     outbox = Outbox(messages, mbox_path)
-    if mark_as_sent:
+    if options.mark_as_sent:
         for unsent in outbox.unsent():
             outbox.mark_sent(unsent.message)
         return
     logger.info("Sending messages from game %s to %s.", game_id, service.name)
-    try:
-        service.send(outbox)
-    except (DiscordException, SlackApiError) as err:
-        _fail(f"Sending messages to {service.name} failed: {err}")
+    service.send(outbox)
     logger.info("Messages sent.")
 
 

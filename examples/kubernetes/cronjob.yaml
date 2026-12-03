@@ -1,0 +1,58 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: in-game-messages
+spec:
+  schedule: "*/15 * * * *"
+  suspend: false
+  # Overlapping runs could send the same messages twice
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      # The next scheduled run tries again
+      backoffLimit: 0
+      # Stop runs which hang. Sending takes a few seconds per message, so the first run
+      # of a game with lots of messages might need more time. Messages which were not
+      # sent before the deadline are sent by the next run.
+      activeDeadlineSeconds: 1800
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: in-game-messages
+              image: ghcr.io/juissi-t/in-game-messages
+              command: ["in-game-messages", "send", "slack"]
+              envFrom:
+                - configMapRef:
+                    name: in-game-messages
+                - secretRef:
+                    name: in-game-messages
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                # The working directory of the container
+                - name: messages
+                  mountPath: /in-game-messages
+          volumes:
+            - name: messages
+              persistentVolumeClaim:
+                claimName: in-game-messages

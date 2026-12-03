@@ -1,0 +1,12 @@
+# Stores the mailbox file, which tells which messages have already been sent. If it's
+# lost, all messages are sent again.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: in-game-messages
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Mi

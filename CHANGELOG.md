@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.0.0](https://github.com/juissi-t/in-game-messages/compare/v0.5.2...v1.0.0) (2026-12-03)
+
+
+### ⚠ BREAKING CHANGES
+
+* Python 3.11 and 3.12 are no longer supported.
+
+### Build System
+
+* modernize tooling with uv, Ruff, ty and mise ([#513](https://github.com/juissi-t/in-game-messages/issues/513)) ([cd5e915](https://github.com/juissi-t/in-game-messages/commit/cd5e915671a1f172f0f06429855ae3af9c267f47))
+
 ## [0.5.2](https://github.com/juissi-t/in-game-messages/compare/v0.5.1...v0.5.2) (2026-12-02)
 
 

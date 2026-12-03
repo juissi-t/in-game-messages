@@ -1,14 +1,14 @@
 from email.utils import getaddresses
 
 import pytest
-import requests
 
-from in_game_messages.messaging import Messaging, PlanetsError, planets_post
+from in_game_messages.messaging import Messaging
+from in_game_messages.planets_api import PlanetsApi
 
 
 def test_get_messages_from_game(planets_api, all_messages):
     planets_api.documents["account/ingameactivity"] = all_messages
-    messages = Messaging("abcd").get_messages_from_game("1234", "2")
+    messages = Messaging(PlanetsApi("abcd")).get_messages_from_game("1234", "2")
     assert len(messages) == 2
     assert planets_api.calls == [
         (
@@ -20,72 +20,27 @@ def test_get_messages_from_game(planets_api, all_messages):
 
 def test_get_messages_from_game_no_messages(planets_api):
     planets_api.documents["account/ingameactivity"] = {}
-    assert Messaging("abcd").get_messages_from_game("1234", "2") == []
+    assert Messaging(PlanetsApi("abcd")).get_messages_from_game("1234", "2") == []
 
 
-def test_get_all_messages_from_game(monkeypatch, planets_api, all_messages):
-    def mock_player_ids(self, planets_game_id):
-        return ["2", "11"]
-
-    monkeypatch.setattr(Messaging, "get_player_ids_for_game", mock_player_ids)
+def test_get_all_messages_from_game(planets_api, all_messages):
+    planets_api.documents["game/loadinfo"] = {"players": [{"id": 2}, {"id": 11}]}
     planets_api.documents["account/ingameactivity"] = all_messages
-    messages = Messaging("abcd").get_all_messages_from_game("1234")
+    messages = Messaging(PlanetsApi("abcd")).get_all_messages_from_game("1234")
     # After deduping the list, we should have just two messages left
     assert len(messages) == 2
-
-
-def test_get_player_ids_for_game(planets_api):
-    # Several players might have the same race
-    planets_api.documents["game/loadinfo"] = {
-        "players": [{"id": 1, "raceid": 12}, {"id": 2, "raceid": 12}]
-    }
-    assert Messaging("abcd").get_player_ids_for_game("1234") == ["1", "2"]
 
 
 def test_message_with_null_values(planets_api, message_no_replies):
     message_no_replies.update(targetname=None, _replies=None)
     planets_api.documents["account/ingameactivity"] = {"activity": [message_no_replies]}
-    (message,) = Messaging("abcd").get_messages_from_game("1234", "2")
+    (message,) = Messaging(PlanetsApi("abcd")).get_messages_from_game("1234", "2")
     assert message["replies"] == []
     assert list(message["recipients"]) == ["tom n (The Lizards)"]
 
 
-def test_planets_post_error_document(planets_api):
-    planets_api.documents["login"] = {
-        "success": False,
-        "error": "Something failed\r\n   at Some.Stack.Trace()",
-    }
-    with pytest.raises(PlanetsError) as excinfo:
-        planets_post("login", {})
-    assert str(excinfo.value) == "planets.nu returned an error: Something failed"
-
-
-@pytest.mark.parametrize(
-    ("status_code", "content"), [(500, b"{}"), (200, b"<html>Maintenance</html>")]
-)
-def test_planets_post_invalid_response(monkeypatch, status_code, content):
-    def mock_post(*args, **kwargs):
-        response = requests.Response()
-        response.status_code = status_code
-        response._content = content
-        return response
-
-    monkeypatch.setattr(requests, "post", mock_post)
-    with pytest.raises(PlanetsError):
-        planets_post("login", {})
-
-
-def test_planets_post_connection_error(monkeypatch):
-    def mock_post(*args, **kwargs):
-        raise requests.ConnectionError("No route to host")
-
-    monkeypatch.setattr(requests, "post", mock_post)
-    with pytest.raises(PlanetsError, match="No route to host"):
-        planets_post("login", {})
-
-
 def test_get_message_participants(message_no_replies):
-    messaging = Messaging("abcd")
+    messaging = Messaging(PlanetsApi("abcd"))
     participants = messaging.get_message_participants(message_no_replies)
     assert len(participants) == 2
     assert isinstance(participants, dict)
@@ -97,7 +52,7 @@ def test_get_message_participants(message_no_replies):
 
 
 def test_get_system_message_participants(message_with_reply):
-    messaging = Messaging("abcd")
+    messaging = Messaging(PlanetsApi("abcd"))
     participants = messaging.get_message_participants(message_with_reply)
     assert len(participants) == 1
     assert isinstance(participants, dict)
@@ -128,7 +83,7 @@ def test_construct_msg_id(message_no_replies):
 
 
 def test_construct_outlook_thread_index(message_with_reply):
-    messaging = Messaging("abcd")
+    messaging = Messaging(PlanetsApi("abcd"))
     thread_index = messaging.construct_outlook_thread_index(message_with_reply)
     assert thread_index == "AdZAbj23ui+pCroMkYwvKHLiyERMhA=="
     reply = message_with_reply["_replies"][0]

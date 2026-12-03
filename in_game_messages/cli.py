@@ -11,7 +11,8 @@ from slack_sdk.errors import SlackApiError
 
 from in_game_messages.discord_messaging import DiscordMessaging
 from in_game_messages.exporting import Exporting
-from in_game_messages.messaging import Messaging, PlanetsError, planets_post
+from in_game_messages.messaging import Messaging
+from in_game_messages.planets_api import PlanetsApi, PlanetsError
 from in_game_messages.slack_messaging import SlackMessaging
 
 app = typer.Typer()
@@ -33,13 +34,16 @@ class Settings:
     planets_race_id: str | None = None
     planets_game_id: str | None = None
 
-    def api_key(self) -> str:
-        """Return the planets.nu API key, logging in first if necessary."""
-        if not self.planets_api_key:
-            if not (self.planets_username and self.planets_password):
-                _fail("Either API key or password and username required!")
-            self.planets_api_key = _login(self.planets_username, self.planets_password)
-        return self.planets_api_key
+    def api(self) -> PlanetsApi:
+        """Return a planets.nu API client, logging in first if necessary."""
+        if self.planets_api_key:
+            return PlanetsApi(self.planets_api_key)
+        if not (self.planets_username and self.planets_password):
+            _fail("Either API key or password and username required!")
+        try:
+            return PlanetsApi.login(self.planets_username, self.planets_password)
+        except PlanetsError as err:
+            _fail(f"Login to planets.nu failed. {err}")
 
     def game_id(self) -> str:
         """Return the game ID, which is required."""
@@ -63,7 +67,7 @@ def slack(
     """Send planets.nu in-game messages to Slack."""
     settings: Settings = ctx.obj
     game_id = settings.game_id()
-    messages = _get_messages(settings.api_key(), game_id, settings.race_id())
+    messages = _get_messages(settings.api(), game_id, settings.race_id())
     if messages:
         logger.info("Sending messages from game %s to Slack.", game_id)
         slack_messaging = SlackMessaging(
@@ -91,7 +95,7 @@ def discord(
     """Send planets.nu in-game messages to Discord."""
     settings: Settings = ctx.obj
     game_id = settings.game_id()
-    messages = _get_messages(settings.api_key(), game_id, settings.race_id())
+    messages = _get_messages(settings.api(), game_id, settings.race_id())
     if messages:
         logger.info("Sending messages from game %s to Discord.", game_id)
         discord_messaging = DiscordMessaging(
@@ -117,21 +121,24 @@ def running_to_mbox(
 ):
     """Export planets.nu in-game messages for all your running games to a mailbox."""
     settings: Settings = ctx.obj
-    api_key = settings.api_key()
+    api = settings.api()
     logger.info("Getting list of active games.")
-    games = _get_running_games(api_key)
-    logger.info("Found games: %s", ", ".join(games.keys()))
+    try:
+        games = api.get_running_games()
+    except PlanetsError as err:
+        _fail(f"Failed to get running games from planets.nu. {err}")
+    logger.info("Found games: %s", ", ".join(game.id for game in games))
     failed = []
-    for game_id, game in games.items():
+    for game in games:
         # Game names are free text, so they might contain directory separators
-        name = game["name"].replace("/", "_").replace("\\", "_")
+        name = game.name.replace("/", "_").replace("\\", "_")
         try:
-            messages = _fetch(api_key, game_id, str(game["race"]))
+            messages = _fetch(api, game.id, game.player_id)
         except PlanetsError as err:
-            logger.error("Could not get messages from game %s: %s", game_id, err)
-            failed.append(game_id)
+            logger.error("Could not get messages from game %s: %s", game.id, err)
+            failed.append(game.id)
             continue
-        _save_mbox(messages, game_id, outdir / f"{name} ({game_id})")
+        _save_mbox(messages, game.id, outdir / f"{name} ({game.id})")
     if failed:
         _fail(f"Exporting failed for games: {', '.join(failed)}")
 
@@ -146,7 +153,7 @@ def csv(
     """Export planets.nu in-game messages to a CSV (comma-separated values) file."""
     settings: Settings = ctx.obj
     game_id = settings.game_id()
-    messages = _get_messages(settings.api_key(), game_id, settings.planets_race_id)
+    messages = _get_messages(settings.api(), game_id, settings.planets_race_id)
     if messages:
         logger.info("Saving messages from game %s to %s.", game_id, outfile)
         exporting = Exporting()
@@ -162,7 +169,7 @@ def mbox(
     """Export planets.nu in-game messages to a mailbox file."""
     settings: Settings = ctx.obj
     game_id = settings.game_id()
-    messages = _get_messages(settings.api_key(), game_id, settings.planets_race_id)
+    messages = _get_messages(settings.api(), game_id, settings.planets_race_id)
     _save_mbox(messages, game_id, outfile)
 
 
@@ -231,38 +238,10 @@ def _fail(message: str) -> NoReturn:
     raise typer.Exit(code=1)
 
 
-def _login(username: str, password: str) -> str:
-    """Return planets.nu API key after logging in using username and password."""
-    try:
-        document = planets_post("login", {"username": username, "password": password})
-    except PlanetsError as err:
-        _fail(f"Login to planets.nu failed. {err}")
-    if "apikey" not in document:
-        _fail("Login to planets.nu failed.")
-    logger.info("Login to planets.nu successful.")
-    return document["apikey"]
-
-
-def _get_running_games(api_key: str) -> dict:
-    """Return a list of running games for a user."""
-    try:
-        document = planets_post("account/mygames", {"apikey": api_key})
-    except PlanetsError as err:
-        _fail(f"Failed to get running games from planets.nu. {err}")
-    return {
-        str(game["game"]["id"]): {
-            "name": game["game"]["name"],
-            "race": game["player"]["id"],
-        }
-        for game in document.get("games", [])
-        if game["game"]["statusname"] == "Running"
-    }
-
-
-def _fetch(api_key: str, game_id: str, race_id: str | None) -> list:
+def _fetch(api: PlanetsApi, game_id: str, race_id: str | None) -> list:
     """Return messages of a single race, or of all races if it isn't given."""
     logger.info("Fetching messages for game %s.", game_id)
-    messaging = Messaging(api_key)
+    messaging = Messaging(api)
     if race_id:
         messages = messaging.get_messages_from_game(game_id, race_id)
     else:
@@ -273,10 +252,10 @@ def _fetch(api_key: str, game_id: str, race_id: str | None) -> list:
     return messages
 
 
-def _get_messages(api_key: str, game_id: str, race_id: str | None) -> list:
+def _get_messages(api: PlanetsApi, game_id: str, race_id: str | None) -> list:
     """Return messages from a game, or exit if they can't be fetched."""
     try:
-        return _fetch(api_key, game_id, race_id)
+        return _fetch(api, game_id, race_id)
     except PlanetsError as err:
         _fail(f"Could not get messages from game {game_id}: {err}")
 

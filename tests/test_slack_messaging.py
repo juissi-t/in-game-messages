@@ -7,6 +7,7 @@ from slack_sdk.errors import SlackApiError
 from slack_sdk.web.client import WebClient
 
 from in_game_messages.messaging import Messaging
+from in_game_messages.planets_api import PlanetsApi
 from in_game_messages.slack_messaging import SlackMessaging
 
 
@@ -62,7 +63,7 @@ def test_send_new_messages_to_slack(
     monkeypatch.setattr(WebClient, "chat_postMessage", mock_post_message)
 
     mbox_path = tmp_path / "mbox"
-    messaging = Messaging("abcd")
+    messaging = Messaging(PlanetsApi("abcd"))
     messages = messaging.get_messages_from_game("374955", "1")
     slack_messaging = SlackMessaging("abcd", "#channel")
     slack_messaging.send_new_messages_to_slack(messages, "374955", mbox_path)

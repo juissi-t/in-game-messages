@@ -117,6 +117,20 @@ Messages sent to Discord are stored in a mailbox file in the directory where the
 | `--planets-game-id` | `PLANETS_GAME_ID` | Game ID for the game you want to fetch messages from. |
 | `--planets-race-id` | `PLANETS_RACE_ID` | Your player number in the game. This is the same as the race ID in games where each race has only one player. |
 
+### Sending messages to Discord using a webhook
+
+If you don't want to create a bot, you can use a [webhook](https://support.discord.com/hc/en-us/articles/228383668-Intro-to-Webhooks), which can be created in the settings of the channel. Webhooks can't create threads, so replies are sent to the channel like other messages. They tell which message they are a reply to.
+
+```console
+% export PLANETS_API_KEY="<your API key>"
+% export PLANETS_GAME_ID="123456"
+% export PLANETS_RACE_ID="7"
+% export DISCORD_WEBHOOK_URL="<your webhook URL>"
+% in-game-messages send discord-webhook
+```
+
+Keep the webhook URL secret, as anyone who knows it can send messages to the channel. The URL can also be given with the `--discord-webhook-url` option. The other options are the same as for other services.
+
 ### Choosing what to send
 
 By default, all earlier messages of the game are sent when you run the tool for the first time. To start from the current situation, run the command once with the `--mark-as-sent` option. After that, only newer messages are sent. If someone replies to a message marked as sent, the first reply is sent to the channel and later ones to its thread.

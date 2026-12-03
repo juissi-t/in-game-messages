@@ -15,6 +15,7 @@ KEY = "--planets-api-key=abcd"
 GAME = "--planets-game-id=374955"
 RACE = "--planets-race-id=7"
 SLACK = ["slack", "--slack-bot-token=token", "--slack-channel-id=channel"]
+WEBHOOK = ["discord-webhook", "--discord-webhook-url=https://example.com"]
 DISCORD = ["discord", "--discord-bot-token=token", "--discord-channel-id=1"]
 
 
@@ -191,7 +192,7 @@ def test_sending_error_fails(
     assert run(KEY, GAME, RACE, "send", *command).exit_code == 1
 
 
-@pytest.mark.parametrize("command", [SLACK, DISCORD])
+@pytest.mark.parametrize("command", [SLACK, DISCORD, WEBHOOK])
 def test_dry_run(planets_api, all_messages, caplog, tmp_path, command):
     caplog.set_level(logging.INFO)
     planets_api.documents["account/ingameactivity"] = all_messages
@@ -201,7 +202,7 @@ def test_dry_run(planets_api, all_messages, caplog, tmp_path, command):
     assert list(tmp_path.iterdir()) == []
 
 
-@pytest.mark.parametrize("command", [SLACK, DISCORD])
+@pytest.mark.parametrize("command", [SLACK, DISCORD, WEBHOOK])
 def test_mark_as_sent(planets_api, all_messages, caplog, command):
     caplog.set_level(logging.INFO)
     planets_api.documents["account/ingameactivity"] = all_messages
@@ -234,6 +235,12 @@ def test_send_all_running_continues_after_error(
 def test_dry_run_and_mark_as_sent_fails(planets_api):
     result = run(KEY, GAME, RACE, "send", *SLACK, "--dry-run", "--mark-as-sent")
     assert result.exit_code == 1
+
+
+def test_invalid_webhook_url_fails(planets_api, all_messages, caplog):
+    planets_api.documents["account/ingameactivity"] = all_messages
+    assert run(KEY, GAME, RACE, "send", *WEBHOOK).exit_code == 1
+    assert "Invalid webhook URL" in caplog.text
 
 
 def test_export_csv(planets_api, all_messages, tmp_path):

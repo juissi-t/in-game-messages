@@ -37,4 +37,6 @@ Set `suspend: false` and deploy again when the job has completed.
 
 To send messages to Discord instead, change the command in `cronjob.yaml` to `["in-game-messages", "send", "discord"]`. Replace `SLACK_CHANNEL_ID` with `DISCORD_CHANNEL_ID`, and `SLACK_BOT_TOKEN` with `DISCORD_BOT_TOKEN`. Use `DISCORD_USER_IDS` to add users to threads.
 
+To use a Discord webhook, change the command to `["in-game-messages", "send", "discord-webhook"]`, remove `SLACK_CHANNEL_ID`, and replace `SLACK_BOT_TOKEN` with `DISCORD_WEBHOOK_URL`.
+
 Use a separate volume for each service, as the mailbox file contains message IDs of the service. To send messages from all your running games, add `--all-running` to the command in `cronjob.yaml`. You can then remove the game and race IDs from `kustomization.yaml`. To send messages to several services or to game-specific channels, deploy the example multiple times with a different [name suffix](https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/namesuffix/).

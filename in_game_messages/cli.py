@@ -13,6 +13,7 @@ from discord import DiscordException
 from slack_sdk.errors import SlackApiError
 
 from in_game_messages.discord_messaging import DiscordMessaging
+from in_game_messages.discord_webhook import DiscordWebhook
 from in_game_messages.exporting import Exporting
 from in_game_messages.messaging import Messaging
 from in_game_messages.models import Message
@@ -131,6 +132,19 @@ def discord(
         discord_user_ids,
         show_game_name=all_running,
     )
+    _send(ctx.obj, service, SendOptions(dry_run, mark_as_sent, all_running))
+
+
+@send_app.command()
+def discord_webhook(
+    ctx: typer.Context,
+    discord_webhook_url: str = typer.Option(..., envvar="DISCORD_WEBHOOK_URL"),
+    dry_run: DryRun = False,
+    mark_as_sent: MarkAsSent = False,
+    all_running: AllRunning = False,
+):
+    """Send planets.nu in-game messages to Discord using a webhook."""
+    service = DiscordWebhook(discord_webhook_url, show_game_name=all_running)
     _send(ctx.obj, service, SendOptions(dry_run, mark_as_sent, all_running))
 
 
